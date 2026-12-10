@@ -8,7 +8,7 @@
   var PENDING_SWITCH = '_lid_lang_pending_switch';
   var GEO_KEY = '_lid_geo';
   var GEO_TTL = 7 * 24 * 60 * 60 * 1000;
-  var VER = '20261210h';
+  var VER = '20261210m';
   var LANGS = { id: 1, en: 1, zh: 1 };
   var SHORT = { id: 'ID', en: 'EN', zh: '中文' };
   var NAMES = { id: 'Bahasa Indonesia', en: 'English', zh: '简体中文' };
@@ -18,19 +18,27 @@
   var ATTRS = ['placeholder', 'aria-label', 'title', 'alt'];
   var SKIP = '.prod-card-name,.lrow-name,.lrow-toko,.lrow-chip,.msg.user,.msb-title,.msb-body,.msb-comments,.msb-comment,.hl-sp-name,[data-no-i18n],[data-city],[data-coverage],#view-admin,.lang-switch';
 
+  /* {0} matches any text. {#0} matches a number only, so a unit pattern can
+     never swallow the front of an unrelated sentence. English hours are "h",
+     never "hr": "hr" is the Indonesian abbreviation for days (hari). */
   var EXTRA = {
     en: {
-      '{0} menit lalu': '{0} min ago',
-      '{0} jam lalu': '{0} hr ago',
-      '{0} hari lalu': '{0} days ago',
-      '{0} jam {1} menit': '{0} hr {1} min',
-      '{0} jam': '{0} hr',
-      '{0} menit': '{0} min',
-      '{0} mnt': '{0} min',
-      '{0} hr': '{0}d',
-      '{0} bln': '{0} mo',
-      '{0} th': '{0} yr',
+      '{#0} menit lalu': '{0} min ago',
+      '{#0} jam lalu': '{0}h ago',
+      '{#0} hari lalu': '{0} days ago',
+      '{#0} jam {#1} menit': '{0}h {1}m',
+      '{#0} jam': '{0}h',
+      '{#0} menit': '{0} min',
+      '{#0} mnt': '{0} min',
+      '{#0} hr': '{0} d',
+      '{#0} bln': '{0} mo',
+      '{#0} th': '{0} yr',
       'Baru saja': 'Just now',
+      'Jatah baru tersedia dalam {0}.': 'A new allowance is available in {0}.',
+      'Batas pencarian harian tercapai — reset dalam {0}.': 'Daily search limit reached — it resets in {0}.',
+      'Batas harian tercapai — reset dalam {0}': 'Daily limit reached — it resets in {0}',
+      '{0} · Estimasi LarisID': '{0} · LarisID estimate',
+      'Halaman {#0} / {#1}': 'Page {0} / {1}',
       '1 dari 3': '1 of 3',
       '2 dari 3': '2 of 3',
       '3 dari 3': '3 of 3',
@@ -48,17 +56,22 @@
       'Omset stabil {0}: minggu {1} ({2}) vs minggu {3} ({4}). Hari setelah scrape terakhir diisi perkiraan, seri yang sama dengan grafik Tren Produk.': 'Sales flat {0}: week of {1} ({2}) vs week of {3} ({4}). Days after the last scrape are an estimate, the same series as the Product trend chart.'
     },
     zh: {
-      '{0} menit lalu': '{0}分钟前',
-      '{0} jam lalu': '{0}小时前',
-      '{0} hari lalu': '{0}天前',
-      '{0} jam {1} menit': '{0}小时{1}分钟',
-      '{0} jam': '{0}小时',
-      '{0} menit': '{0}分钟',
-      '{0} mnt': '{0}分钟',
-      '{0} hr': '{0}天',
-      '{0} bln': '{0}个月',
-      '{0} th': '{0}年',
+      '{#0} menit lalu': '{0}分钟前',
+      '{#0} jam lalu': '{0}小时前',
+      '{#0} hari lalu': '{0}天前',
+      '{#0} jam {#1} menit': '{0}小时{1}分钟',
+      '{#0} jam': '{0}小时',
+      '{#0} menit': '{0}分钟',
+      '{#0} mnt': '{0}分钟',
+      '{#0} hr': '{0}天',
+      '{#0} bln': '{0}个月',
+      '{#0} th': '{0}年',
       'Baru saja': '刚刚',
+      'Jatah baru tersedia dalam {0}.': '新的额度将在 {0} 后可用。',
+      'Batas pencarian harian tercapai — reset dalam {0}.': '已达到每日搜索上限——{0} 后重置。',
+      'Batas harian tercapai — reset dalam {0}': '已达到每日上限——{0} 后重置',
+      '{0} · Estimasi LarisID': '{0} · LarisID 估算',
+      'Halaman {#0} / {#1}': '第 {0} / {1} 页',
       '1 dari 3': '1/3',
       '2 dari 3': '2/3',
       '3 dari 3': '3/3',
@@ -86,7 +99,7 @@
   function tzGuess() {
     var tz = '';
     try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
-    if (/Jakarta|Makassar|Jayapura|Pontianak|Kuala_Lumpur/.test(tz)) return 'id';
+    if (/Jakarta|Makassar|Jayapura|Pontianak|Ujung_Pandang|Kuala_Lumpur|Kuching/.test(tz)) return 'id';
     if (/Shanghai|Chongqing|Harbin|Urumqi|Hong_Kong/.test(tz)) return 'zh';
     return 'en';
   }
@@ -98,18 +111,26 @@
     return null;
   }
 
+  /* Crawlers and link previewers always get the Indonesian source, so search
+     engines keep indexing Indonesian (docs/seo.md). They are never counted. */
+  var isBot = false;
+  try {
+    isBot = /(?:google|bing|duckduck|yandex|apple|gpt|claude|perplexity|amazon|ahrefs|semrush|mj12|dot|petal|twitter|linkedin|slack|discord|telegram|cc|store)bot|googleother|google-inspectiontool|baiduspider|bytespider|slurp|facebookexternalhit|oai-searchbot|chatgpt-user|lighthouse|pagespeed|headlesschrome/i
+      .test(navigator.userAgent || '');
+  } catch (e) {}
+
   var saved = readSaved();
-  var lang = saved || tzGuess();
-  var source = saved ? 'saved' : 'tz';
-  var manual = !!saved;
+  var lang = isBot ? 'id' : (saved || tzGuess());
+  var source = isBot ? 'bot' : saved ? 'saved' : 'tz';
+  var manual = isBot || !!saved;
   var country = null;
   var geoSettled = false;
   var reported = false;
   var dict = null;
   var dictLang = null;
   var patterns = [];
-  var origText = typeof WeakMap === 'function' ? new WeakMap() : null;
-  var origAttr = typeof WeakMap === 'function' ? new WeakMap() : null;
+  var origText = new WeakMap();
+  var origAttr = new WeakMap();
   var misses = [];
   var debug = false;
   try { debug = new URLSearchParams(location.search).get('i18n') === 'debug'; } catch (e) {}
@@ -128,9 +149,12 @@
     'html[data-lid-lang]:not([data-lid-lang="id"]):not(.lid-i18n-ready) body{visibility:hidden}',
     '.lang-switch{position:relative;flex:none}',
     '.main-top .lang-switch{margin-left:auto}',
-    '.site-header .lang-switch{margin-left:12px}',
+    /* Phones: the top bar had about 2px to spare, so the button takes the
+       Beta chip's place there. Beta stays in the menu drawer. */
+    '@media (max-width:860px){header.main-top{gap:6px}header.main-top #beta-badge-mobile{display:none!important}header.main-top .lang-switch{margin-left:0}header.main-top .main-top-auth,header.main-top .main-top-user{margin-left:auto}header.main-top .lang-switch-btn{min-width:38px;height:30px;padding:0 8px}header.main-top #btn-login{white-space:nowrap}}',
+    '.site-header .lang-switch{margin-left:auto}',
     '.lang-switch-btn{display:inline-flex;align-items:center;justify-content:center;min-width:44px;height:32px;padding:0 10px;border-radius:999px;border:1px solid rgba(0,0,0,.14);background:transparent;font:600 .75rem/1 "Plus Jakarta Sans",system-ui,sans-serif;color:inherit;cursor:pointer}',
-    '.site-header .lang-switch-btn{border-color:rgba(255,255,255,.4);color:#fff;background:transparent}',
+    '.site-header .lang-switch-btn,.lang-switch--dark .lang-switch-btn{border-color:rgba(255,255,255,.4);color:#fff;background:transparent}',
     '.lang-switch-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:80;min-width:188px;margin:0;padding:6px;list-style:none;background:#fff;color:#1a1a1a;border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.16)}',
     '.lang-switch-menu button{display:block;width:100%;text-align:left;padding:8px 10px;border:0;border-radius:8px;background:transparent;font:600 .8125rem/1.3 "Plus Jakarta Sans",system-ui,sans-serif;cursor:pointer;color:#1a1a1a}',
     '.lang-switch-menu button[aria-selected="true"]{background:#f4efe6}',
@@ -166,10 +190,14 @@
       var val = merged[key];
       key = norm(key);
       if (!key || val == null || val === key) return;
-      if (key.indexOf('{0}') !== -1) {
-        var parts = key.split(/\{(\d+)\}/);
+      if (/\{#?0\}/.test(key)) {
+        // split() with two capture groups yields: text, "#" or "", index, text, …
+        var parts = key.split(/\{(#?)(\d+)\}/);
         var re = '';
-        for (var i = 0; i < parts.length; i++) re += (i % 2 === 1) ? '(.+?)' : escRe(parts[i]);
+        for (var i = 0; i < parts.length; i += 3) {
+          re += escRe(parts[i]);
+          if (i + 2 < parts.length) re += parts[i + 1] === '#' ? '(\\d[\\d.,]*[KMB万亿]?)' : '(.+?)';
+        }
         patterns.push({ re: new RegExp('^' + re + '$'), to: String(val), len: key.length });
       } else dict[key] = String(val);
     });
@@ -188,7 +216,39 @@
       for (var g = 1; g < m.length; g++) out = out.split('{' + (g - 1) + '}').join(m[g]);
       return out;
     }
-    return null;
+    return shortAmount(n);
+  }
+  /* Short Indonesian amounts that a screen wrote itself: "1,5jt", "Rp 507rb/bln",
+     "Rp 8.3 M/bln", "1jt – 10jt". Converted by value (rb = thousand, jt =
+     million, " M" = billion), and only when the text is nothing but amounts. */
+  var AMOUNT = /(\d+(?:[.,]\d{1,2})?)\s?(rb|jt)(?![A-Za-z])|(\d+(?:[.,]\d{1,2})?) (M)(?=\/bln|$)/g;
+  function amountOut(v) {
+    var one = function (x) { return String(Math.round(x * 10) / 10); };
+    if (lang === 'zh') {
+      if (v >= 1e8) return one(v / 1e8) + '亿';
+      if (v >= 1e4) return one(v / 1e4) + '万';
+      return String(Math.round(v));
+    }
+    if (v >= 1e9) return one(v / 1e9) + 'B';
+    if (v >= 1e6) return one(v / 1e6) + 'M';
+    if (v >= 1e3) return one(v / 1e3) + 'K';
+    return String(Math.round(v));
+  }
+  function shortAmount(n) {
+    if (n.length > 40 || !/\d/.test(n)) return null;
+    AMOUNT.lastIndex = 0;
+    var rest = n.replace(AMOUNT, '').replace(/\/(bln|minggu|hari)/g, '').replace(/Rp/g, '');
+    if (/[A-Za-z]/.test(rest)) return null;
+    var hit = false;
+    AMOUNT.lastIndex = 0;
+    var out = n.replace(AMOUNT, function (all, a, u, b) {
+      hit = true;
+      var v = parseFloat(String(a != null ? a : b).replace(',', '.'));
+      return amountOut(v * (u === 'rb' ? 1e3 : u === 'jt' ? 1e6 : 1e9));
+    });
+    if (!hit) return null;
+    var zh = lang === 'zh';
+    return out.replace(/\/bln/g, zh ? '/月' : '/mo').replace(/\/minggu/g, zh ? '/周' : '/wk').replace(/\/hari/g, zh ? '/天' : '/day');
   }
   function skipped(el) {
     if (!el || el.nodeType !== 1) return true;
@@ -197,6 +257,11 @@
     if (el.getAttribute && el.getAttribute('translate') === 'no') return true;
     var tag = el.tagName;
     return tag === 'SCRIPT' || tag === 'STYLE' || tag === 'NOSCRIPT' || tag === 'TEXTAREA' || tag === 'CODE' || tag === 'PRE';
+  }
+  /* What someone typed into a text box is never touched, but the hint shown
+     in an empty one (its placeholder) is ours and is translated. */
+  function skippedAttrs(el) {
+    return el.tagName === 'TEXTAREA' ? skipped(el.parentElement) : skipped(el);
   }
   function noteMiss(text) {
     if (!debug) return;
@@ -215,47 +280,72 @@
     }
     if (box) box.textContent = misses.length + ' untranslated\n' + misses.slice(0, 80).join('\n');
   }
+  /* For every node we change we remember { s: Indonesian source, o: what we
+     wrote }. If the node now holds neither, the app rewrote it and that new
+     text is the source. This keeps a stale source from ever being put back. */
   function translateTextNode(node) {
     var parent = node.parentElement;
-    if (!parent || skipped(parent)) return;
-    var raw = node.nodeValue;
-    if (!raw || !norm(raw)) return;
-    if (origText && !origText.has(node)) origText.set(node, raw);
-    var src = origText ? origText.get(node) : raw;
-    var lead = (String(src).match(/^\s*/) || [''])[0];
-    var trail = (String(src).match(/\s*$/) || [''])[0];
-    if (lead.length + trail.length >= String(src).length && norm(src) === '') return;
+    if (!parent) return;
+    var rec = origText.get(node);
+    var cur = node.nodeValue;
     if (lang === 'id') {
-      if (node.nodeValue !== src) node.nodeValue = src;
+      if (rec) {
+        origText.delete(node);
+        if (rec.o != null && cur === rec.o && cur !== rec.s) node.nodeValue = rec.s;
+      }
       return;
     }
+    if (skipped(parent)) return;
+    if (!cur || !norm(cur)) return;
+    if (!rec || (cur !== rec.o && cur !== rec.s)) {
+      rec = { s: cur, o: null };
+      origText.set(node, rec);
+    }
+    var src = rec.s;
     var hit = lookup(src);
     if (hit == null) {
+      rec.o = null;
+      if (cur !== src) node.nodeValue = src;
       if (dict && !(parent.closest && parent.closest('.prod-card,.lrow,.trend-now-row,.msb'))) noteMiss(src);
       return;
     }
+    var lead = (src.match(/^\s*/) || [''])[0];
+    var trail = (src.match(/\s*$/) || [''])[0];
     var next = lead + hit + trail;
-    if (node.nodeValue !== next) node.nodeValue = next;
+    rec.o = next;
+    if (cur !== next) node.nodeValue = next;
   }
   function translateAttrs(el) {
-    if (!el || el.nodeType !== 1 || skipped(el)) return;
-    var store = origAttr ? origAttr.get(el) : null;
-    if (!store) { store = {}; if (origAttr) origAttr.set(el, store); }
+    if (!el || el.nodeType !== 1) return;
+    var store = origAttr.get(el);
+    var a, rec, cur;
+    if (lang === 'id') {
+      if (store) {
+        origAttr.delete(el);
+        for (a in store) {
+          rec = store[a];
+          if (rec && rec.o != null && rec.o !== rec.s && el.getAttribute(a) === rec.o) el.setAttribute(a, rec.s);
+        }
+      }
+      return;
+    }
+    if (skippedAttrs(el)) return;
     for (var i = 0; i < ATTRS.length; i++) {
-      var a = ATTRS[i];
+      a = ATTRS[i];
       if (!el.hasAttribute(a)) continue;
-      if (store[a] == null) store[a] = el.getAttribute(a);
-      var src = store[a];
-      if (lang === 'id') {
-        if (el.getAttribute(a) !== src) el.setAttribute(a, src);
-        continue;
-      }
-      var hit = lookup(src);
+      cur = el.getAttribute(a);
+      if (!store) { store = {}; origAttr.set(el, store); }
+      rec = store[a];
+      if (!rec || (cur !== rec.o && cur !== rec.s)) rec = store[a] = { s: cur, o: null };
+      var hit = lookup(rec.s);
       if (hit == null) {
-        if (dict && !(el.closest && el.closest('.prod-card,.lrow,.trend-now-row,.msb'))) noteMiss(src);
+        rec.o = null;
+        if (cur !== rec.s) el.setAttribute(a, rec.s);
+        if (dict && !(el.closest && el.closest('.prod-card,.lrow,.trend-now-row,.msb'))) noteMiss(rec.s);
         continue;
       }
-      if (el.getAttribute(a) !== hit) el.setAttribute(a, hit);
+      rec.o = hit;
+      if (cur !== hit) el.setAttribute(a, hit);
     }
   }
   function walk(root) {
@@ -281,20 +371,26 @@
     updateHints();
     document.documentElement.classList.add('lid-i18n-ready');
   }
+  /* A visitor who stays in Indonesian costs nothing: no dictionary, no walk,
+     no observer. The observer starts the first time English or Chinese is
+     shown and then stays, so text that was translated and comes back on
+     screen after a switch to Indonesian is still put right. */
+  var active = false;
   function apply(root) {
     if (lang === 'id') {
-      if (origText) walk(root || document.body);
+      if (active) walk(document.body);
       markReady();
       return;
     }
+    active = true;
+    watch();
     walk(root || document.body);
     markReady();
   }
 
-  var queued = false;
   var obs = null;
   function watch() {
-    if (obs || !document.body) return;
+    if (obs || !document.body || typeof MutationObserver !== 'function') return;
     obs = new MutationObserver(function (recs) {
       for (var i = 0; i < recs.length; i++) {
         var rec = recs[i];
@@ -303,23 +399,10 @@
             if (node.nodeType === 3) translateTextNode(node);
             else if (node.nodeType === 1) walk(node);
           });
-        } else if (rec.type === 'characterData' && lang !== 'id') {
-          var node = rec.target;
-          var src = origText && origText.get(node);
-          var hit = src != null ? lookup(src) : null;
-          if (hit != null && norm(node.nodeValue) === norm(hit)) continue;
-          if (src != null && node.nodeValue !== src) origText.set(node, node.nodeValue);
-          translateTextNode(node);
-        } else if (rec.type === 'attributes' && lang !== 'id') {
-          var el = rec.target;
-          var a = rec.attributeName;
-          var store = origAttr && origAttr.get(el);
-          if (store && store[a] != null) {
-            var h = lookup(store[a]);
-            if (h != null && el.getAttribute(a) === h) continue;
-            if (el.getAttribute(a) !== store[a]) store[a] = el.getAttribute(a);
-          }
-          translateAttrs(el);
+        } else if (rec.type === 'characterData') {
+          translateTextNode(rec.target);
+        } else if (rec.type === 'attributes') {
+          translateAttrs(rec.target);
         }
       }
     });
@@ -329,25 +412,38 @@
     });
   }
 
+  var pending = null;
   function loadDict() {
     if (lang === 'id') return Promise.resolve(null);
     if (dict && dictLang === lang) return Promise.resolve(dict);
-    return fetch('/js/i18n/' + lang + '.json?v=' + VER, { credentials: 'same-origin' })
+    // A slow answer for a language the visitor has already left must not be
+    // installed as the dictionary of the language now on screen.
+    var want = lang;
+    if (pending && pending.lang === want) return pending.promise;
+    var p = fetch('/js/i18n/' + want + '.json?v=' + VER, { credentials: 'same-origin' })
       .then(function (r) { if (!r.ok) throw new Error('dict'); return r.json(); })
-      .then(function (map) { compile(map || {}); return dict; })
-      .catch(function () { compile({}); markReady(); return null; });
+      .then(function (map) { if (lang === want) compile(map || {}); return dict; })
+      .catch(function () { if (lang === want) { compile({}); markReady(); } return null; })
+      .then(function (v) { if (pending && pending.promise === p) pending = null; return v; });
+    pending = { lang: want, promise: p };
+    return p;
   }
 
+  /* Returns true when the app's logger took the event. The public pages have
+     no logger: a switch made there waits in the browser for the next app
+     visit, and "shown" is left for the app to report. */
   function emit(event, props) {
+    if (isBot) return true;
     try {
       if (typeof window.logClientEvent === 'function') {
         window.logClientEvent(event, props);
-        return;
+        return true;
       }
     } catch (e) {}
     if (event === 'lang_switch') {
       try { localStorage.setItem(PENDING_SWITCH, JSON.stringify(props)); } catch (e2) {}
     }
+    return false;
   }
   function flushTrack() {
     if (typeof window.logClientEvent !== 'function') return;
@@ -361,12 +457,14 @@
   }
   function reportShown() {
     if (reported) return;
+    if (isBot) { reported = true; return; }
     try { if (sessionStorage.getItem(SHOWN_KEY)) { reported = true; return; } } catch (e) {}
-    reported = true;
-    try { sessionStorage.setItem(SHOWN_KEY, '1'); } catch (e2) {}
     var src = source === 'tz' ? 'fallback' : source;
     if (manual) src = 'saved';
-    emit('lang_shown', { lang: lang, source: src, country: country || null });
+    // Only mark the visit as reported once the event was really handed over.
+    if (!emit('lang_shown', { lang: lang, source: src, country: country || null })) return;
+    reported = true;
+    try { sessionStorage.setItem(SHOWN_KEY, '1'); } catch (e2) {}
   }
   function applyCountry(cc) {
     if (geoSettled) return;
@@ -461,7 +559,8 @@
     var host = document.querySelector('.site-header') || document.querySelector('header');
     if (!host) return;
     var wrap = document.createElement('div');
-    wrap.className = 'lang-switch';
+    // Only the public pages get here, and their top bars are all dark.
+    wrap.className = 'lang-switch lang-switch--dark';
     wrap.id = 'lang-switch';
     wrap.setAttribute('data-no-i18n', '');
     wrap.innerHTML = switcherHtml();
@@ -510,7 +609,6 @@
   function boot() {
     ensureSwitcher();
     bindSwitcher();
-    watch();
     flushTrack();
     document.addEventListener('click', closeMenu);
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeMenu(); });
@@ -519,6 +617,7 @@
       else loadDict().then(function () { apply(document.body); }, function () { markReady(); });
     };
     start();
+    if (isBot) { geoSettled = true; return; }
     if (!document.getElementById('btn-login')) fetchGeo();
     setTimeout(function () {
       if (!geoSettled) applyCountry(null);

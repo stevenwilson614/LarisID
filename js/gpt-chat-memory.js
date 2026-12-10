@@ -183,7 +183,7 @@
     const lines = [];
     if (research.category) lines.push(`kategori: ${research.category}`);
     if (research.omset_min) {
-      lines.push(`omset per bulan minimal: Rp${Number(research.omset_min).toLocaleString(lidNumLocale())} (filter_listing.omset_min; angka omset_bln adalah perkiraan kecuali omset_label=terukur)`);
+      lines.push(`omset per bulan minimal: Rp${Number(research.omset_min).toLocaleString('id-ID')} (filter_listing.omset_min; angka omset_bln adalah perkiraan kecuali omset_label=terukur)`);
     }
     if (research.max_age_days) {
       lines.push(`umur listing maksimal: ${research.max_age_days} hari (filter_listing.umur_hari_max)`);

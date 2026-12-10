@@ -254,10 +254,25 @@
     var m = Math.floor(s.length / 2);
     return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
   }
+  /* gpt-app.js keeps its own lidLang()/fmtSold() private, so read the language
+     from the page and keep the short money format here. */
+  function uiLang() {
+    try {
+      var l = document.documentElement.dataset.lidLang;
+      return l === 'en' || l === 'zh' ? l : 'id';
+    } catch (e) { return 'id'; }
+  }
+  function trimNum(v) {
+    return (Math.abs(v) >= 10 ? v.toFixed(0) : v.toFixed(1)).replace(/\.0$/, '');
+  }
   function fmtRp(n) {
     n = Math.round(Number(n) || 0);
-    if (typeof lidLang === 'function' && lidLang() !== 'id' && typeof fmtSold === 'function' && n >= 1e3) {
-      return 'Rp ' + fmtSold(n);
+    var lang = uiLang();
+    if (lang === 'zh' && n >= 1e4) {
+      return 'Rp ' + (n >= 1e8 ? trimNum(n / 1e8) + '亿' : trimNum(n / 1e4) + '万');
+    }
+    if (lang === 'en' && n >= 1e3) {
+      return 'Rp ' + (n >= 1e9 ? trimNum(n / 1e9) + 'B' : n >= 1e6 ? trimNum(n / 1e6) + 'M' : trimNum(n / 1e3) + 'K');
     }
     if (n >= 1e9) return 'Rp ' + (n / 1e9).toFixed(n >= 1e10 ? 0 : 1).replace('.0', '') + ' M';
     if (n >= 1e6) return 'Rp ' + (n / 1e6).toFixed(n >= 1e7 ? 0 : 1).replace('.0', '') + ' jt';
@@ -266,8 +281,9 @@
   function fmtDay(d) {
     var dt = d instanceof Date ? d : new Date(String(d).slice(0, 10) + 'T00:00:00+07:00');
     if (isNaN(dt.getTime())) return String(d || '');
-    if (typeof lidLang === 'function' && lidLang() !== 'id') {
-      return new Intl.DateTimeFormat(lidNumLocale(), { day: 'numeric', month: 'short' }).format(dt);
+    if (uiLang() !== 'id') {
+      // Dates are WIB calendar days, whatever the visitor's own clock says.
+      return new Intl.DateTimeFormat(lidNumLocale(), { day: 'numeric', month: 'short', timeZone: 'Asia/Jakarta' }).format(dt);
     }
     return dt.getDate() + ' ' + ID_MON[dt.getMonth()];
   }
