@@ -111,14 +111,14 @@
 
   function fmtNum(n) {
     const v = Number(n) || 0;
-    return v.toLocaleString('id-ID');
+    return v.toLocaleString(lidNumLocale());
   }
 
   function fmtWhen(iso) {
     if (!iso) return '';
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return '';
-    return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+    return d.toLocaleDateString(lidNumLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
   }
 
   function asList(v) {

@@ -65,7 +65,7 @@
   function fmtPctSigned(n) {
     var v = Math.round(Number(n) || 0);
     var abs = Math.abs(v);
-    var num = abs >= 1000 ? abs.toLocaleString('id-ID') : String(abs);
+    var num = abs >= 1000 ? abs.toLocaleString(lidNumLocale()) : String(abs);
     if (v > 0) return '+' + num + '%';
     if (v < 0) return '-' + num + '%';
     return '0%';
@@ -256,13 +256,19 @@
   }
   function fmtRp(n) {
     n = Math.round(Number(n) || 0);
+    if (typeof lidLang === 'function' && lidLang() !== 'id' && typeof fmtSold === 'function' && n >= 1e3) {
+      return 'Rp ' + fmtSold(n);
+    }
     if (n >= 1e9) return 'Rp ' + (n / 1e9).toFixed(n >= 1e10 ? 0 : 1).replace('.0', '') + ' M';
     if (n >= 1e6) return 'Rp ' + (n / 1e6).toFixed(n >= 1e7 ? 0 : 1).replace('.0', '') + ' jt';
-    return 'Rp ' + n.toLocaleString('id-ID');
+    return 'Rp ' + n.toLocaleString(lidNumLocale());
   }
   function fmtDay(d) {
     var dt = d instanceof Date ? d : new Date(String(d).slice(0, 10) + 'T00:00:00+07:00');
     if (isNaN(dt.getTime())) return String(d || '');
+    if (typeof lidLang === 'function' && lidLang() !== 'id') {
+      return new Intl.DateTimeFormat(lidNumLocale(), { day: 'numeric', month: 'short' }).format(dt);
+    }
     return dt.getDate() + ' ' + ID_MON[dt.getMonth()];
   }
   function ageDays(listing, asOf) {
@@ -1232,7 +1238,7 @@
       var img = L.image_url || '';
       var name = L.product_name || L.keyword || 'Produk';
       var shop = L.store_name || '';
-      var units = Math.round(p.xUnits).toLocaleString('id-ID');
+      var units = Math.round(p.xUnits).toLocaleString(lidNumLocale());
       var z = ZONE[p.zone];
       var cls = (p.momentum && p.momentum.momentum_class) || 'belum';
       var mom = momMark(p.momentum) + momWord(p.momentum, pending);
@@ -1692,7 +1698,7 @@
       + 'Harga ' + fmtRp(L.price || 0) + '<br>'
       + (function () {
           var shown = (p.trend && p.trend.wkPct != null) ? p.trend.wkPct : p.omsetPct;
-          if (shown == null) return '~' + units.toLocaleString('id-ID') + ' terjual/minggu (' + tag + ')<br>';
+          if (shown == null) return '~' + units.toLocaleString(lidNumLocale()) + ' terjual/minggu (' + tag + ')<br>';
           return 'kenaikan omset/minggu ' + fmtPctSigned(shown) + ' (' + tag + ')<br>';
         })()
       + 'omset/bulan ' + fmtRp(p.sizeOmset) + '<br>'

@@ -44,7 +44,7 @@
 
   /* Indonesian formatting: full stops for thousands, comma for the decimal. */
   function idNum(n) {
-    return Number(n || 0).toLocaleString('id-ID');
+    return Number(n || 0).toLocaleString(lidNumLocale());
   }
   function idCompact(n) {
     n = Number(n) || 0;

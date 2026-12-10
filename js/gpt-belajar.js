@@ -100,7 +100,7 @@
 
   function rp(n) {
     const x = Math.round(Number(n) || 0);
-    return 'Rp\u00a0' + x.toLocaleString('id-ID');
+    return 'Rp\u00a0' + x.toLocaleString(lidNumLocale());
   }
 
   function moneyOrNull(raw) {
@@ -2326,7 +2326,7 @@
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return '—';
     try {
-      return d.toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+      return d.toLocaleString(lidNumLocale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
     } catch (_) {
       return String(iso).slice(0, 16);
     }

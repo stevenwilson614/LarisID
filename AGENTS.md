@@ -6,6 +6,8 @@ If a task would violate LarisID’s non-negotiables (access for all, honesty, no
 
 For UI and marketing copy, follow **[docs/BRAND_V2_PHOENIX.md](./docs/BRAND_V2_PHOENIX.md)** (logo lockups, four color schemes, paint text, voice).
 
+The app and the public pages `/harga/`, `/cara-kerja/`, `/perbandingan/`, and `/privacy/` can show English or Simplified Chinese. Indonesian stays the source language. Before adding or changing a sentence a visitor can see, read **[docs/i18n.md](./docs/i18n.md)** and add the same Indonesian sentence to both `js/i18n/en.json` and `js/i18n/zh.json`. Do not add `/en/` or `/zh/` addresses, and do not change page titles for search.
+
 Laris AI modes, thinking, follow-ups, and data-vs-web rules: **[docs/ask-laris.md](./docs/ask-laris.md)**.
 
 ## Dashboard SPA: onboarding & journey funnel

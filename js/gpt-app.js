@@ -872,9 +872,9 @@ function patchViewCountBadges(root) {
       else hideable.setAttribute('hidden', '');
     }
     const num = el.querySelector('[data-view-num], [data-view-num-self]');
-    if (num) num.textContent = Number(n).toLocaleString('id-ID');
+    if (num) num.textContent = Number(n).toLocaleString(lidNumLocale());
     else if (el.classList.contains('ddr-tile-views-val') || el.hasAttribute('data-view-num-self')) {
-      el.textContent = Number(n).toLocaleString('id-ID');
+      el.textContent = Number(n).toLocaleString(lidNumLocale());
     }
   });
 }
@@ -935,7 +935,7 @@ function prodListingTrendTooltip(p) {
     const span = d.prev_scraped_at && d.scraped_at
       ? `${Math.max(1, Math.round((Date.parse(d.scraped_at) - Date.parse(d.prev_scraped_at)) / 86400000))} hari terakhir`
       : 'rentang scrape terakhir';
-    return `Persentase kenaikan terhadap ${Number(d.sold_prev).toLocaleString('id-ID')} unit `
+    return `Persentase kenaikan terhadap ${Number(d.sold_prev).toLocaleString(lidNumLocale())} unit `
       + `yang sudah terjual sebelumnya (${span}), bukan perbandingan dengan minggu lalu.`;
   }
   return 'Kenaikan penjualan periode ini dibanding total terjual sebelumnya, bukan vs minggu lalu.';
@@ -1985,10 +1985,28 @@ function recomputeLearnedCategories() {
 
 function fmtRp(n) {
   n = Number(n) || 0;
-  return 'Rp ' + Math.round(n).toLocaleString('id-ID');
+  return 'Rp ' + Math.round(n).toLocaleString(lidNumLocale());
+}
+function lidLang() {
+  const l = document.documentElement.dataset.lidLang;
+  return l === 'en' || l === 'zh' ? l : 'id';
+}
+function _lidTrim(v) {
+  return (Math.abs(v) >= 10 ? v.toFixed(0) : v.toFixed(1)).replace(/\.0$/, '');
 }
 function fmtSold(n) {
   n = Number(n) || 0;
+  const lang = lidLang();
+  if (lang === 'zh') {
+    if (n >= 1e8) return _lidTrim(n / 1e8) + '亿';
+    if (n >= 1e4) return _lidTrim(n / 1e4) + '万';
+    return String(Math.round(n));
+  }
+  if (lang === 'en') {
+    if (n >= 1e6) return _lidTrim(n / 1e6) + 'M';
+    if (n >= 1e3) return _lidTrim(n / 1e3) + 'K';
+    return String(Math.round(n));
+  }
   if (n >= 1e6) return (n / 1e6).toFixed(n >= 1e7 ? 0 : 1).replace('.0', '') + 'jt';
   if (n >= 1e3) return Math.round(n / 1e3) + 'rb';
   return String(n);
@@ -1996,7 +2014,11 @@ function fmtSold(n) {
 /** Compact Indonesian count for hero stats: 8900 → "8,9 rb", 2430 → "2.430". */
 function fmtIdCompact(n, { fullBelow = 1000 } = {}) {
   n = Number(n) || 0;
-  if (n < fullBelow) return Math.round(n).toLocaleString('id-ID');
+  if (lidLang() !== 'id') {
+    if (n < fullBelow) return Math.round(n).toLocaleString(lidNumLocale());
+    return fmtSold(n);
+  }
+  if (n < fullBelow) return Math.round(n).toLocaleString(lidNumLocale());
   if (n >= 1e6) {
     const v = n / 1e6;
     return (v >= 10 ? v.toFixed(0) : v.toFixed(1).replace('.', ',')).replace(/,0$/, '') + ' jt';
@@ -2175,6 +2197,9 @@ function formatCountdown(resetAt) {
   const ms = Math.max(0, (resetAt instanceof Date ? resetAt.getTime() : Date.parse(resetAt)) - Date.now());
   const h = Math.floor(ms / 3600000);
   const m = Math.floor((ms % 3600000) / 60000);
+  const lang = lidLang();
+  if (lang === 'zh') return h >= 1 ? `${h}小时${m}分钟` : `${m}分钟`;
+  if (lang === 'en') return h >= 1 ? `${h} hr ${m} min` : `${m} min`;
   if (h >= 1) return `${h} jam ${m} menit`;
   return `${m} menit`;
 }
@@ -2182,6 +2207,9 @@ function formatCountdownShort(resetAt) {
   const ms = Math.max(0, (resetAt instanceof Date ? resetAt.getTime() : Date.parse(resetAt)) - Date.now());
   const h = Math.floor(ms / 3600000);
   const m = Math.floor((ms % 3600000) / 60000);
+  const lang = lidLang();
+  if (lang === 'zh') return h >= 1 ? `${h}小时` : `${Math.max(1, m)}分钟`;
+  if (lang === 'en') return h >= 1 ? `${h} hr` : `${Math.max(1, m)} min`;
   if (h >= 1) return `${h} jam`;
   return `${Math.max(1, m)} mnt`;
 }
@@ -5417,7 +5445,7 @@ function sfbThankYou(granted, fromLeft, opts = {}) {
   _sfbAnswered = true;
   sfbSetState('answered');
   const thanks = granted
-    ? `Makasih, aku baca semua. Aku tambahin <strong>${granted.toLocaleString('id-ID')} baris unduhan</strong> ke akun kamu ya \u2014 dipakai kapan saja.`
+    ? `Makasih, aku baca semua. Aku tambahin <strong>${granted.toLocaleString(lidNumLocale())} baris unduhan</strong> ke akun kamu ya \u2014 dipakai kapan saja.`
     : 'Makasih, aku baca semua pesan yang masuk.';
   const wantsApi = !!opts.wantsApi;
   const bingung = !!opts.bingung;
@@ -5516,7 +5544,7 @@ function sfbPlayGrantSlam(granted, fromLeft) {
 function formatIdDate(iso) {
   const d = new Date(String(iso) + 'T00:00:00');
   if (isNaN(d)) return String(iso || '');
-  return new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }).format(d);
+  return new Intl.DateTimeFormat(lidNumLocale(), { day: 'numeric', month: 'long', year: 'numeric' }).format(d);
 }
 
 // Living-mascot rig (js/laris-mascot.js). One switch kills every hook below,
@@ -7674,7 +7702,7 @@ Aturan:
 - Minimal SATU langkah yang bukan data (HPP, foto, buka toko, tanya supplier, kemasan).
 - Jangan janji omset, "dijamin laku", atau angka yang kamu tidak ukur.
 - Jangan suruh potong harga tanpa cek modal.
-- Bahasa Indonesia, sapaan "kamu", konkret.`;
+- Bahasa jawaban: ${replyLanguageLabel(replyLangFor(''))}. Sapaan "kamu" kalau Indonesia, "you" kalau English, "你" kalau Mandarin. Konkret.`;
 }
 
 async function generateLangkahSteps({ keyword, category, city, lastSteps, lastDone }) {
@@ -7734,16 +7762,28 @@ async function syncHomeLangkahCard() {
     const keyword = row?.keyword || state.lastDeepDiveKeyword || '';
     const category = row?.category || (state.onboarding.categories || [])[0] || state.lastDeepDiveCategory || '';
     const city = state.onboarding.city || '';
-    let steps = Array.isArray(row?.steps) ? row.steps.map(String) : [];
+    const splitStepLang = (list) => {
+      const arr = Array.isArray(list) ? list.map(String) : [];
+      if (arr.length && /^__lang:(id|en|zh)$/.test(arr[0])) return { stored: arr[0].slice(7), steps: arr.slice(1) };
+      return { stored: null, steps: arr };
+    };
+    const parsedSteps = splitStepLang(row?.steps);
+    let steps = parsedSteps.steps;
     let done = Array.isArray(row?.done) ? row.done.map(Boolean) : [];
-    if (steps.length < 3) {
+    const stepLang = lidLang();
+    const staleLang = (parsedSteps.stored || 'id') !== stepLang;
+    if (steps.length < 3 || staleLang) {
       let lastSteps = [];
       let lastDone = [];
       try {
         const prev = new Date(weekStart);
         prev.setUTCDate(prev.getUTCDate() - 7);
         const { data: prevRow } = await _supabase.rpc('get_weekly_steps', { p_week_start: prev.toISOString().slice(0, 10) });
-        if (prevRow?.steps) { lastSteps = prevRow.steps; lastDone = prevRow.done || []; }
+        if (prevRow?.steps) {
+          const prevParsed = splitStepLang(prevRow.steps);
+          lastSteps = prevParsed.steps;
+          lastDone = prevRow.done || [];
+        }
       } catch (_) {}
       steps = await generateLangkahSteps({ keyword, category, city, lastSteps, lastDone });
       done = steps.map(() => false);
@@ -7752,7 +7792,7 @@ async function syncHomeLangkahCard() {
           p_week_start: weekStr,
           p_keyword: keyword || null,
           p_category: category || null,
-          p_steps: steps,
+          p_steps: ['__lang:' + stepLang, ...steps],
           p_done: done,
         });
       } catch (_) {}
@@ -10527,12 +10567,14 @@ function listingUsiaLabel(p) {
   const days = listingAgeDays(p);
   const title = 'Umur listing, bukan umur toko. Tanggal listing pertama yang kami lihat — batas bawah.';
   if (days == null) return { text: '—', title };
-  if (days < 30) return { text: `${days} hr`, title };
+  const lang = lidLang();
+  const unit = (n, id, en, zh) => lang === 'zh' ? `${n}${zh}` : lang === 'en' ? `${n} ${en}` : `${n} ${id}`;
+  if (days < 30) return { text: unit(days, 'hr', 'd', '天'), title };
   const mo = Math.round(days / 30);
-  if (mo < 12) return { text: `${mo} bln`, title };
+  if (mo < 12) return { text: unit(mo, 'bln', 'mo', '个月'), title };
   const yr = mo / 12;
-  const text = yr < 2 ? `${String(yr.toFixed(1)).replace('.', ',')} th` : `${Math.round(yr)} th`;
-  return { text, title };
+  const shown = yr < 2 ? String(yr.toFixed(1)).replace('.', lang === 'id' ? ',' : '.') : String(Math.round(yr));
+  return { text: unit(shown, 'th', 'yr', '年'), title };
 }
 
 async function fetchListingsForKeyword(kw, limit = 120) {
@@ -10784,14 +10826,18 @@ function _dirTimingLog(key, stages, extra) {
   });
   const payload = { key, ...ms, ...(extra || {}) };
   console.debug('[dir-timing]', payload);
+  // `listings` in ms is the stage clock. The count has to win, or the event
+  // records a millisecond timestamp in the field that means "how many rows".
   void logUserEvent('search_timing', {
     ui: 'gpt',
     key,
     q: extra?.q || '',
     home: !!extra?.home,
-    listings: extra?.listings ?? 0,
     match: extra?.match || '',
+    tier: extra?.tier || '',
+    budget: extra?.budget || '',
     ...ms,
+    listings: extra?.listings ?? 0,
   });
 }
 
@@ -10875,6 +10921,29 @@ function _tierQuality(tier) {
   return 'none';
 }
 
+// resolve_market should answer in well under this. Past it, the call is the
+// stuck title-scan case: stop waiting and let the search become an honest miss
+// instead of hanging into the old matcher.
+const RESOLVE_MARKET_BUDGET_MS = 6000;
+// The old client matcher (?resolver=legacy, or a resolver that returned
+// nothing) has no server-side cap. A real miss has to show within a few
+// seconds, not the half-minute the unbounded title/listing chase took.
+const LEGACY_MATCH_BUDGET_MS = 4000;
+
+function _raceMs(promise, ms) {
+  let timer;
+  const timeout = new Promise(resolve => { timer = setTimeout(() => resolve(null), ms); });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+function _listingPoolMiss(query) {
+  const miss = emptyListingPool();
+  miss.matchLevel = 'none';
+  miss.tier = 'none';
+  miss.correctedQuery = query || '';
+  return miss;
+}
+
 async function resolveMarket(q, city) {
   if (!_supabase || useLegacyResolver()) return null;
   const query = String(q || '').trim();
@@ -10882,11 +10951,16 @@ async function resolveMarket(q, city) {
   const key = `${query.toLowerCase()}|${city || 'ALL'}`;
   const hit = _resolveMemo.get(key);
   if (hit && (Date.now() - hit.at) < 600000) return hit.row;
-  const { data, error } = await _supabase.rpc('resolve_market', {
+  // The RPC's own 5s statement_timeout did not stop the old title scan
+  // (measured 7–28s). Give up on this call at 6s so a stuck resolver cannot
+  // hold the screen; the caller then has the legacy budget below, not a minute.
+  const raced = await _raceMs(_supabase.rpc('resolve_market', {
     p_q: query,
     p_city: city || 'ALL',
     p_limit: 12,
-  });
+  }), RESOLVE_MARKET_BUDGET_MS);
+  if (!raced) return null;
+  const { data, error } = raced;
   if (error) {
     if (_rpcMissing(error)) { _resolverMissing = true; return null; }
     console.warn('[resolve_market]', error.message || error);
@@ -11040,6 +11114,101 @@ async function resolveListingPool(opts = {}) {
   return p.then(dirPoolClone);
 }
 
+// Old client matcher. Returns 'done' when it already logged a timing row and
+// the caller should return `out` as-is (the brand shortcut). Returns false
+// when `out` is filled and the caller should run the shared tail. `stop.on`
+// flips when the caller's budget has already shown an honest miss; this then
+// stops starting the next chase and does not paint over that miss.
+async function _fillLegacyListingPool(query, out, stages, memoKey, stop) {
+  const planP = planSearch(query, { timeoutMs: PLAN_RACE_MS }).catch(() => ({ queries: [], brand: null }));
+  const exactP = productTypeExactKeyword(query);
+  const containingP = fetchContainingProductTypes(query, 24);
+  let exactKw = await exactP;
+  if (stop.on) return false;
+  if (exactKw && rowFailsSense(query, exactKw)) exactKw = null;
+  _dirMark(stages, 'exact');
+  let plan;
+  let containing = [];
+  if (exactKw) {
+    plan = await planP;
+  } else {
+    [plan, containing] = await Promise.all([planP, containingP]);
+  }
+  if (stop.on) return false;
+  _dirMark(stages, 'types');
+  out.brand = plan?.brand || '';
+  const brandPrimary = !exactKw && isBrandPrimaryQuery(query, plan);
+  if (brandPrimary) {
+    const brandPool = await resolveBrandListingPool(query, plan);
+    if (stop.on) return false;
+    if (brandPool && brandPool.listings.length) {
+      Object.assign(out, brandPool);
+      out.nearby = false;
+      out.listings = dedupeListings(out.listings);
+      rememberProducts(out.listings);
+      registerTypes(out.keywords);
+      _dirMark(stages, 'listings');
+      _dirMark(stages, 'total');
+      _dirTimingLog(memoKey, stages, {
+        q: query, listings: out.listings.length, match: out.matchLevel || 'brand',
+      });
+      return 'done';
+    }
+  }
+
+  let types = exactKw ? [exactKw] : [];
+  let chooser = false;
+  if (!exactKw) {
+    if (containing.length >= 2) {
+      chooser = true;
+      types = containing;
+    } else if (containing.length === 1) types = containing;
+    else types = await searchProductTypes(query, [], 24, { plan });
+  }
+  if (stop.on) return false;
+  types = types.filter(t => !rowFailsSense(query, t));
+  if (types.length < 2) chooser = false;
+  if (types.length) {
+    out.matchLevel = chooser ? 'chooser' : 'keyword';
+    out.keywords = types.some(t => t._nearby) ? types : markTerlarisMinggu(types.slice());
+    out.primaryKw = chooser ? '' : (types[0].keyword || '');
+    await _fetchPoolListings(out, types, chooser);
+    if (stop.on) return false;
+    _dirMark(stages, 'listings');
+    if (out.primaryKw) _deferUnsold(out.primaryKw, query);
+    _rankPoolListings(out, query, plan);
+  }
+  if (!out.listings.length) {
+    const titlePool = await resolveTitleListingPool(query);
+    if (stop.on) return false;
+    if (titlePool.listings.length) {
+      Object.assign(out, titlePool);
+      out.brand = plan?.brand || out.brand;
+    }
+  }
+  if (!out.listings.length && !stop.on) {
+    types = await searchNearbyProductTypes(query, [], 24);
+    if (stop.on) return false;
+    if (types.length) {
+      out.matchLevel = 'nearby';
+      out.nearby = true;
+      out.keywords = types;
+      out.primaryKw = '';
+      const kws = types.map(t => t.keyword).filter(Boolean).slice(0, 15);
+      out.listings = await fetchListingsForKeywords(kws, 20, 240);
+      if (stop.on) return false;
+      _rankPoolListings(out, query, plan);
+    }
+  }
+  if (!out.listings.length && !stop.on) {
+    out.listings = (await searchListings(query, [], 80)).map(asListingProduct);
+    if (stop.on) return false;
+    if (out.listings.length && !out.matchLevel) out.matchLevel = 'title';
+  }
+  if (stages.listings == null) _dirMark(stages, 'listings');
+  return false;
+}
+
 async function _resolveListingPoolUncached({ q, cats, sub, home } = {}, memoKey) {
   const query = (q || '').trim();
   const out = emptyListingPool();
@@ -11055,83 +11224,21 @@ async function _resolveListingPoolUncached({ q, cats, sub, home } = {}, memoKey)
     }
   }
   if (query) {
-    const planP = planSearch(query, { timeoutMs: PLAN_RACE_MS }).catch(() => ({ queries: [], brand: null }));
-    const exactP = productTypeExactKeyword(query);
-    const containingP = fetchContainingProductTypes(query, 24);
-    let exactKw = await exactP;
-    if (exactKw && rowFailsSense(query, exactKw)) exactKw = null;
-    _dirMark(stages, 'exact');
-    let plan;
-    let containing = [];
-    if (exactKw) {
-      plan = await planP;
-    } else {
-      [plan, containing] = await Promise.all([planP, containingP]);
+    const stop = { on: false };
+    const filled = await _raceMs(
+      _fillLegacyListingPool(query, out, stages, memoKey, stop),
+      LEGACY_MATCH_BUDGET_MS,
+    );
+    if (filled == null) {
+      stop.on = true;
+      const miss = _listingPoolMiss(query);
+      _dirMark(stages, 'total');
+      _dirTimingLog(memoKey, stages, {
+        q: query, listings: 0, match: 'none', tier: 'none', budget: 'legacy',
+      });
+      return miss;
     }
-    _dirMark(stages, 'types');
-    out.brand = plan?.brand || '';
-    const brandPrimary = !exactKw && isBrandPrimaryQuery(query, plan);
-    if (brandPrimary) {
-      const brandPool = await resolveBrandListingPool(query, plan);
-      if (brandPool && brandPool.listings.length) {
-        Object.assign(out, brandPool);
-        out.nearby = false;
-        out.listings = dedupeListings(out.listings);
-        rememberProducts(out.listings);
-        registerTypes(out.keywords);
-        _dirMark(stages, 'listings');
-        _dirMark(stages, 'total');
-        _dirTimingLog(memoKey, stages, {
-          q: query, listings: out.listings.length, match: out.matchLevel || 'brand',
-        });
-        return out;
-      }
-    }
-
-    let types = exactKw ? [exactKw] : [];
-    let chooser = false;
-    if (!exactKw) {
-      if (containing.length >= 2) {
-        chooser = true;
-        types = containing;
-      } else if (containing.length === 1) types = containing;
-      else types = await searchProductTypes(query, [], 24, { plan });
-    }
-    types = types.filter(t => !rowFailsSense(query, t));
-    if (types.length < 2) chooser = false;
-    if (types.length) {
-      out.matchLevel = chooser ? 'chooser' : 'keyword';
-      out.keywords = types.some(t => t._nearby) ? types : markTerlarisMinggu(types.slice());
-      out.primaryKw = chooser ? '' : (types[0].keyword || '');
-      await _fetchPoolListings(out, types, chooser);
-      _dirMark(stages, 'listings');
-      if (out.primaryKw) _deferUnsold(out.primaryKw, query);
-      _rankPoolListings(out, query, plan);
-    }
-    if (!out.listings.length) {
-      const titlePool = await resolveTitleListingPool(query);
-      if (titlePool.listings.length) {
-        Object.assign(out, titlePool);
-        out.brand = plan?.brand || out.brand;
-      }
-    }
-    if (!out.listings.length) {
-      types = await searchNearbyProductTypes(query, [], 24);
-      if (types.length) {
-        out.matchLevel = 'nearby';
-        out.nearby = true;
-        out.keywords = types;
-        out.primaryKw = '';
-        const kws = types.map(t => t.keyword).filter(Boolean).slice(0, 15);
-        out.listings = await fetchListingsForKeywords(kws, 20, 240);
-        _rankPoolListings(out, query, plan);
-      }
-    }
-    if (!out.listings.length) {
-      out.listings = (await searchListings(query, [], 80)).map(asListingProduct);
-      if (out.listings.length && !out.matchLevel) out.matchLevel = 'title';
-    }
-    if (stages.listings == null) _dirMark(stages, 'listings');
+    if (filled === 'done') return out;
   } else if (home) {
     out.listings = await fetchListingsHome(300);
     _dirMark(stages, 'listings');
@@ -11361,7 +11468,7 @@ async function fetchTrending() {
 function fmtAnchorDate(iso) {
   if (!iso) return '—';
   try {
-    return new Date(iso).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' });
+    return new Date(iso).toLocaleDateString(lidNumLocale(), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' });
   } catch (_) { return String(iso).slice(0, 10); }
 }
 
@@ -11461,9 +11568,9 @@ function trendingBodyHtml(view, expanded) {
   return `
     <div class="stat-tiles">
       <div class="stat-tile"><span class="stat-ico green">${ico('trendUp', 15)}</span><span class="stat-val">${t.medPct != null ? `+${t.medPct}%` : '—'}</span><span class="stat-lbl">Median kenaikan penjualan produk trending</span></div>
-      <div class="stat-tile"><span class="stat-ico blue">${ico('arrowUp', 15)}</span><span class="stat-val">${t.rising.toLocaleString('id-ID')}</span><span class="stat-lbl">Produk dengan penjualan naik</span></div>
-      <div class="stat-tile"><span class="stat-ico violet">${ico('box', 15)}</span><span class="stat-val">${t.catsMoving.toLocaleString('id-ID')}</span><span class="stat-lbl">Kategori ikut bergerak</span></div>
-      <div class="stat-tile"><span class="stat-ico amber">${ico('store', 15)}</span><span class="stat-val">${t.shops.toLocaleString('id-ID')}</span><span class="stat-lbl">Toko aktif ikut menjual</span></div>
+      <div class="stat-tile"><span class="stat-ico blue">${ico('arrowUp', 15)}</span><span class="stat-val">${t.rising.toLocaleString(lidNumLocale())}</span><span class="stat-lbl">Produk dengan penjualan naik</span></div>
+      <div class="stat-tile"><span class="stat-ico violet">${ico('box', 15)}</span><span class="stat-val">${t.catsMoving.toLocaleString(lidNumLocale())}</span><span class="stat-lbl">Kategori ikut bergerak</span></div>
+      <div class="stat-tile"><span class="stat-ico amber">${ico('store', 15)}</span><span class="stat-val">${t.shops.toLocaleString(lidNumLocale())}</span><span class="stat-lbl">Toko aktif ikut menjual</span></div>
       <div class="stat-tile"><span class="stat-ico pink">${ico('users', 15)}</span><span class="stat-val">${fmtSold(t.units)}</span><span class="stat-lbl">Unit terjual periode ini (est.)</span></div>
     </div>
     <div class="ans-cols">
@@ -11777,7 +11884,7 @@ function lookupOverviewHtml(type, query, placeLabel) {
   const omset = Number(type.omset_top15) || 0;
   const w = weeklyStats(type);
   const bits = [];
-  if (sellers) bits.push(`${sellers.toLocaleString('id-ID')} seller`);
+  if (sellers) bits.push(`${sellers.toLocaleString(lidNumLocale())} seller`);
   if (median) bits.push(`harga median ${fmtRp(median)}`);
   if (omset) bits.push(`omset top-15/bln sekitar ${fmtOmset(omset)}`);
   const week = w
@@ -12117,7 +12224,7 @@ function promoCalcRefresh(panel) {
   }
   const calc = mem.promoCalcFromRate(price, rate, target);
   const need = calc.salesNeeded != null
-    ? ` Untuk target ${fmtRp(target)} perlu sekitar ${calc.salesNeeded.toLocaleString('id-ID')} penjualan.`
+    ? ` Untuk target ${fmtRp(target)} perlu sekitar ${calc.salesNeeded.toLocaleString(lidNumLocale())} penjualan.`
     : '';
   out.innerHTML = `<p>Per penjualan (dari angka yang kamu masukkan): <strong>${fmtRp(Math.round(calc.rpPerSale))}</strong> di harga ${fmtRp(price)}.${need}</p>`;
 }
@@ -12361,11 +12468,11 @@ function ddVarianCardHtml(product, detail) {
   const count = v.models.length;
   let headline;
   if (!count) headline = structure || 'Produk ini tidak punya varian.';
-  else if (!structure) headline = `${count.toLocaleString('id-ID')} varian terdaftar`;
+  else if (!structure) headline = `${count.toLocaleString(lidNumLocale())} varian terdaftar`;
   else if (v.tiers.length === 1 && v.tiers[0].options.length === count) {
     // One tier that covers every model — "15 Ukuran · 15 varian" says it twice.
-    headline = `${count.toLocaleString('id-ID')} varian ${tierName(v.tiers[0])}`;
-  } else headline = `${structure} · ${count.toLocaleString('id-ID')} varian terdaftar`;
+    headline = `${count.toLocaleString(lidNumLocale())} varian ${tierName(v.tiers[0])}`;
+  } else headline = `${structure} · ${count.toLocaleString(lidNumLocale())} varian terdaftar`;
   let priceLine;
   if (!v.prices.length) priceLine = 'Harga per varian belum terdata.';
   else if (count <= 1) priceLine = `Harga ${fmtRp(v.lo)}.`;
@@ -12547,7 +12654,7 @@ function ddUlasanKesimpulanCopy(product, detail, peers) {
     if (snip) good = `pembeli menulis “${snip}”`;
     else if (stars) {
       const fivePct = stars.stars[4] / stars.total * 100;
-      good = `${pdPctId(fivePct)} ulasan 5★ dari ${stars.total.toLocaleString('id-ID')} total`;
+      good = `${pdPctId(fivePct)} ulasan 5★ dari ${stars.total.toLocaleString(lidNumLocale())} total`;
     } else if (rating > 0) {
       good = `rating ${one(rating)}/5`;
     } else {
@@ -12619,7 +12726,7 @@ function ddUlasanCardHtml(product, detail, peers, niche) {
   const histo = stars ? `<div class="ddr-stars">${[5, 4, 3, 2, 1].map(s => {
     const n = stars.stars[s - 1];
     const w = stars.max ? Math.max(n > 0 ? 2 : 0, Math.round(n / stars.max * 100)) : 0;
-    return `<div class="dist-bar${s <= 2 ? ' is-bad' : ''}"><span class="ddr-star-lbl">${s}★</span><div class="track"><div class="fill" style="width:${w}%"></div></div><span class="ddr-star-num">${n.toLocaleString('id-ID')}</span></div>`;
+    return `<div class="dist-bar${s <= 2 ? ' is-bad' : ''}"><span class="ddr-star-lbl">${s}★</span><div class="track"><div class="fill" style="width:${w}%"></div></div><span class="ddr-star-num">${n.toLocaleString(lidNumLocale())}</span></div>`;
   }).join('')}</div>` : '';
   const pills = `<div class="review-wall">
     <span class="review-pill">${fmtSold(wall.reviews)} ulasan</span>
@@ -12627,7 +12734,7 @@ function ddUlasanCardHtml(product, detail, peers, niche) {
     ${stars ? `<span class="review-pill review-pill--bad">ulasan buruk ${pdPctId(stars.badPct)}</span>` : ''}
   </div>`;
   const badLine = stars
-    ? `Bintang 1 dan 2 berjumlah ${stars.bad.toLocaleString('id-ID')} dari ${stars.total.toLocaleString('id-ID')} ulasan (${pdPctId(stars.badPct)}).`
+    ? `Bintang 1 dan 2 berjumlah ${stars.bad.toLocaleString(lidNumLocale())} dari ${stars.total.toLocaleString(lidNumLocale())} ulasan (${pdPctId(stars.badPct)}).`
     : 'Rincian per bintang baru ada setelah kami buka halaman produknya.';
   const measured = stars || samples
     ? '<span class="omset-chip omset-chip--terukur" title="Diambil langsung dari halaman produk Shopee.">terukur</span>'
@@ -14123,7 +14230,7 @@ function kalcPdfShotHtml(inp, r, product, assets) {
       <div><span>Good profit ~18%</span><b>${esc(fmtRp(gptKalcSolve(18, r)))}</b></div>
       <div><span>Healthy ~28%</span><b>${esc(fmtRp(gptKalcSolve(28, r)))}</b></div>
     </div>
-    <div class="kalc-pdf-foot">${esc(new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }))} · Estimasi LarisID</div>
+    <div class="kalc-pdf-foot">${esc(new Date().toLocaleDateString(lidNumLocale(), { day: 'numeric', month: 'long', year: 'numeric' }))} · Estimasi LarisID</div>
   `;
 }
 
@@ -16253,9 +16360,15 @@ async function pickRecommendations(limit = 3) {
 
 function fmtOmset(n) {
   n = Number(n) || 0;
+  const lang = lidLang();
+  if (lang !== 'id') {
+    const per = lang === 'zh' ? '/月' : '/mo';
+    if (n >= 1e3) return 'Rp ' + fmtSold(n) + per;
+    return fmtRp(n) + per;
+  }
   if (n >= 1e9) return 'Rp ' + (n / 1e9).toFixed(n >= 1e10 ? 0 : 1).replace('.0', '') + ' M/bln';
   if (n >= 1e6) return 'Rp ' + (n / 1e6).toFixed(n >= 1e7 ? 0 : 1).replace('.0', '') + ' jt/bln';
-  if (n >= 1e3) return 'Rp ' + Math.round(n / 1e3).toLocaleString('id-ID') + 'rb/bln';
+  if (n >= 1e3) return 'Rp ' + Math.round(n / 1e3).toLocaleString(lidNumLocale()) + 'rb/bln';
   return fmtRp(n) + '/bln';
 }
 
@@ -16484,7 +16597,7 @@ function productCardHtml(p, i, omsetRange, score) {
     <div class="prod-card-body">
       <div class="prod-card-name-row">
         <div class="prod-card-name">${esc(name)}</div>
-        <span class="prod-card-views" hidden data-view-key="${esc(vk)}" title="Orang yang melihat produk ini di Laris tahun ini">${ico('eye', 11)}<span data-view-num>${viewers.toLocaleString('id-ID')}</span></span>
+        <span class="prod-card-views" hidden data-view-key="${esc(vk)}" title="Orang yang melihat produk ini di Laris tahun ini">${ico('eye', 11)}<span data-view-num>${viewers.toLocaleString(lidNumLocale())}</span></span>
       </div>
       <div class="prod-card-stats prod-card-stats--slim">
         <div class="prod-stat">
@@ -16515,7 +16628,7 @@ function productCardsHtml(products) {
 function fmtTrendPct(n) {
   const v = Math.round(Number(n) || 0);
   const abs = Math.abs(v);
-  const num = abs >= 1000 ? abs.toLocaleString('id-ID') : String(abs);
+  const num = abs >= 1000 ? abs.toLocaleString(lidNumLocale()) : String(abs);
   if (v > 0) return '+' + num + '%';
   if (v < 0) return '-' + num + '%';
   return '0%';
@@ -16523,6 +16636,11 @@ function fmtTrendPct(n) {
 
 const TREND_MON = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 function fmtTrendDay(iso) {
+  const raw = String(iso || '').slice(0, 10);
+  const d = new Date(raw + 'T00:00:00');
+  if (!isNaN(d.getTime()) && lidLang() !== 'id') {
+    return new Intl.DateTimeFormat(lidNumLocale(), { day: 'numeric', month: 'short' }).format(d);
+  }
   if (!iso) return '—';
   const s = String(iso).slice(0, 10);
   const parts = s.split('-');
@@ -16873,7 +16991,7 @@ function listingRowsHtml(list, opts = {}) {
 function listingUnsoldNote(n) {
   const c = Number(n) || 0;
   if (c <= 0) return '';
-  return `<p class="dd-sub">${c.toLocaleString('id-ID')} listing belum terjual tidak ditampilkan.</p>`;
+  return `<p class="dd-sub">${c.toLocaleString(lidNumLocale())} listing belum terjual tidak ditampilkan.</p>`;
 }
 
 function prodKey(p) {
@@ -18772,7 +18890,7 @@ function profileSelfOpts() {
     getUsage: gptUsageQuotaView,
     getOnboardingCity: () => state.onboarding?.city || '',
     onOpenKomunitas: (postId) => { openCommunityBoard({ tab: 'diskusi', postId }); },
-    onSignOut: () => { if (confirm('Keluar dari akun?')) void signOut(); },
+    onSignOut: () => { if (confirm(lidT('Keluar dari akun?'))) void signOut(); },
     onProfileChanged: (row) => {
       _accountHeadshotUrl = row?.headshot_url || null;
       _profileDisplayName = String(row?.display_name || row?.first_name || '').trim();
@@ -19394,6 +19512,10 @@ function ddStats(peers) {
 // ── Deep-dive report builders (always-expanded analysis) ─────────────────
 function fmtRpShort(n) {
   n = Number(n) || 0;
+  if (lidLang() !== 'id') {
+    if (n >= 1e3) return 'Rp ' + fmtSold(n);
+    return fmtRp(n);
+  }
   if (n >= 1e9) return 'Rp ' + (n / 1e9).toFixed(1).replace('.0', '') + ' M';
   if (n >= 1e6) return 'Rp ' + (n / 1e6).toFixed(n >= 1e8 ? 0 : 1).replace('.0', '') + ' jt';
   if (n >= 1e3) return 'Rp ' + Math.round(n / 1e3) + 'rb';
@@ -19404,7 +19526,8 @@ function fmtRpShort(n) {
 function fmtOmsetHeroAmt(n) {
   n = Number(n) || 0;
   let amt = '0';
-  if (n >= 1e9) amt = (n / 1e9).toFixed(1).replace(/\.0$/, '') + 'M';
+  if (lidLang() !== 'id') amt = n >= 1e3 ? fmtSold(n) : String(Math.round(n));
+  else if (n >= 1e9) amt = (n / 1e9).toFixed(1).replace(/\.0$/, '') + 'M';
   else if (n >= 1e6) amt = (n / 1e6).toFixed(n >= 1e8 ? 0 : 1).replace(/\.0$/, '') + 'jt';
   else if (n >= 1e3) amt = Math.round(n / 1e3) + 'rb';
   else amt = String(Math.round(n));
@@ -19413,7 +19536,7 @@ function fmtOmsetHeroAmt(n) {
 
 function fmtScorePts(n) {
   const r = Math.round((Number(n) || 0) * 10) / 10;
-  return r.toLocaleString('id-ID', { maximumFractionDigits: 1 });
+  return r.toLocaleString(lidNumLocale(), { maximumFractionDigits: 1 });
 }
 
 function ddKompWhy(stats) {
@@ -19448,10 +19571,10 @@ function ddScore(product, stats, niche) {
   const badge = s >= 70 ? { cls: 'badge-tinggi', label: 'Peluang Tinggi' }
     : s >= 45 ? { cls: 'badge-sedang', label: 'Peluang Sedang' }
     : { cls: 'badge-rendah', label: 'Peluang Rendah' };
-  const sold = Math.round(st.totalSold || 0).toLocaleString('id-ID');
+  const sold = Math.round(st.totalSold || 0).toLocaleString(lidNumLocale());
   const spd = Number(product?.sold_per_day) || 0;
   const spdLabel = spd > 0
-    ? spd.toLocaleString('id-ID', { maximumFractionDigits: 1 })
+    ? spd.toLocaleString(lidNumLocale(), { maximumFractionDigits: 1 })
     : '0';
   const parts = [
     { id: 'breakout', label: 'Peluang tembus', points: breakoutPts, max: 35, why: odds.hint },
@@ -20314,7 +20437,7 @@ function ecomFmtRp(v){
   if (v >= 1e9) return 'Rp ' + (v/1e9).toFixed(1).replace('.', ',') + 'M';
   if (v >= 1e6) return 'Rp ' + (v/1e6).toFixed(1).replace('.', ',') + 'jt';
   if (v >= 1e3) return 'Rp ' + Math.round(v/1e3) + 'rb';
-  return 'Rp ' + v.toLocaleString('id-ID');
+  return 'Rp ' + v.toLocaleString(lidNumLocale());
 }
 function ddFeeCategory(product) {
   return LARIS_MP.canonFor(
@@ -20356,7 +20479,7 @@ function platformFeeDetail(plat, cat, vol){
     pct:f.comm, rpPer:f.commRp,
   });
   if (f.program) rows.push({ name:`Program ${f.programLabel}`, where:'Subsidi ongkir / voucher untuk pembeli (opsional)', pct:f.program, rpPer:f.programRp });
-  if (f.flat)    rows.push({ name:'Biaya proses pesanan', where:'Rp '+f.flat.toLocaleString('id-ID')+' / order (tetap, bukan %)', pct:null, rpPer:f.flat });
+  if (f.flat)    rows.push({ name:'Biaya proses pesanan', where:'Rp '+f.flat.toLocaleString(lidNumLocale())+' / order (tetap, bukan %)', pct:null, rpPer:f.flat });
   return { rows, pctOnly: price > 0 ? f.pctEffective : f.pctTotal, totalRp:f.totalRp, note:f.note };
 }
 
@@ -20934,7 +21057,7 @@ function ddStrategyHtml(product, stats, niche, kwRows) {
   const lowKws = kwRows.filter(k => k.comp !== 'Tinggi').slice(0, 2).map(k => k.kw);
   if (lowKws.length) steps.push(`Prioritaskan keyword dengan kompetisi lebih rendah: ${lowKws.join(', ')}.`);
   const wall = calcReviewWall(0, niche);
-  steps.push(`Kejar ${Math.min(wall.wall, 50).toLocaleString('id-ID')} ulasan pertama secepatnya — dinding ulasan niche ini ±${wall.wall.toLocaleString('id-ID')}.`);
+  steps.push(`Kejar ${Math.min(wall.wall, 50).toLocaleString(lidNumLocale())} ulasan pertama secepatnya — dinding ulasan niche ini ±${wall.wall.toLocaleString(lidNumLocale())}.`);
   steps.push('Pertimbangkan bundling 2–3 pcs untuk menaikkan nilai order rata-rata.');
   return `<ol class="ddr-steps">${steps.map((s, i) => `<li><span class="step-num">${i + 1}</span><span>${esc(s)}</span></li>`).join('')}</ol>`;
 }
@@ -20975,7 +21098,7 @@ const _ddCenterTextPlugin = {
     ctx.textBaseline = 'middle';
     ctx.font = '600 11px "Plus Jakarta Sans", sans-serif';
     ctx.fillStyle = '#8e8e8e';
-    ctx.fillText('Total Omzet', cx, cy - 11);
+    ctx.fillText(typeof lidT === 'function' ? lidT('Total Omzet') : 'Total Omzet', cx, cy - 11);
     ctx.font = '800 15px "Plus Jakarta Sans", sans-serif';
     ctx.fillStyle = '#1f1f1f';
     ctx.fillText(txt, cx, cy + 9);
@@ -21752,7 +21875,7 @@ async function openDeepDive(product, ddOpts = {}) {
       <div class="ddr-media">
         <button type="button" class="ddr-back" id="ddr-back" aria-label="Kembali" title="Kembali">${ico('arrowLeft', 18)}</button>
         ${ddHeaderMediaHtml(product, detail)}
-        <span class="ddr-views" hidden data-view-key="${esc(viewCountKey(product.item_id, product.shop_id))}" title="Orang yang melihat produk ini di Laris tahun ini">${ico('eye', 13)}<span class="ddr-views-num" data-view-num-self>${viewersYtd.toLocaleString('id-ID')}</span><span class="ddr-views-lbl">sedang melihat</span></span>
+        <span class="ddr-views" hidden data-view-key="${esc(viewCountKey(product.item_id, product.shop_id))}" title="Orang yang melihat produk ini di Laris tahun ini">${ico('eye', 13)}<span class="ddr-views-num" data-view-num-self>${viewersYtd.toLocaleString(lidNumLocale())}</span><span class="ddr-views-lbl">sedang melihat</span></span>
       </div>
       <div class="ddr-head-main">
         <div class="ddr-title-row">
@@ -22006,7 +22129,7 @@ const _ddRpTick = v => v >= 1e9 ? (v / 1e9).toFixed(1) + 'M'
   : v >= 1e3 ? Math.round(v / 1e3) + 'rb'
   : v;
 
-const _ddFmtWk = ts => new Date(ts).toLocaleDateString('id-ID', {
+const _ddFmtWk = ts => new Date(ts).toLocaleDateString(lidNumLocale(), {
   day: 'numeric', month: 'short', timeZone: 'UTC',
 });
 
@@ -22455,8 +22578,26 @@ function detectReplyLanguage(text) {
   return 'id';
 }
 
+function replyLangFor(text) {
+  const raw = String(text || '');
+  if ((raw.match(/[\u4e00-\u9fff]/g) || []).length >= 2) return 'zh';
+  const det = detectReplyLanguage(raw);
+  const ui = lidLang();
+  if (det === 'en' && ui !== 'en') return 'en';
+  if (ui !== 'id' && det === 'id' && /\b(nggak|gak|gimana|berapa|dong|sih|banget|udah|kalo|apakah|bagaimana|kenapa|tidak)\b/i.test(raw)) return 'id';
+  return ui;
+}
+
+function replyVoice(code) {
+  if (code === 'en') return 'Reply in clear English (informal professional "you").';
+  if (code === 'zh') return '用简体中文回答，语气清楚、直接，用“你”。';
+  return 'Jawab dalam Bahasa Indonesia informal ("kamu").';
+}
+
 function replyLanguageLabel(code) {
-  return code === 'en' ? 'English' : 'Bahasa Indonesia';
+  if (code === 'en') return 'English';
+  if (code === 'zh') return 'Simplified Chinese';
+  return 'Bahasa Indonesia';
 }
 
 /**
@@ -22680,7 +22821,7 @@ function buildProductSystemPrompt(p, question, peers) {
   const niche = p._niche || _dd?.niche;
   const rows = (peers || []).slice().sort((a, b) => (Number(b.total_sold) || 0) - (Number(a.total_sold) || 0));
   const top10 = rows.slice(0, 10).map((r, i) =>
-    `${i + 1}. ${(r.product_name || '').slice(0, 70)} — Rp ${Math.round(Number(r.price) || 0).toLocaleString('id-ID')}, terjual ${(Number(r.total_sold) || 0).toLocaleString('id-ID')}`
+    `${i + 1}. ${(r.product_name || '').slice(0, 70)} — Rp ${Math.round(Number(r.price) || 0).toLocaleString(lidNumLocale())}, terjual ${(Number(r.total_sold) || 0).toLocaleString(lidNumLocale())}`
   ).join('\n');
   const nameSample = rows.slice(0, 40).map((r, i) =>
     `${i + 1}. ${(r.product_name || '').slice(0, 80)}`
@@ -22694,7 +22835,7 @@ function buildProductSystemPrompt(p, question, peers) {
   // ddScore() the report uses, so the number it quotes matches the report.
   const skorStats = n ? ddStats(rows) : null;
   const scoreInfo = skorStats ? ddScore(p, skorStats, niche) : null;
-  const rp = (v) => `Rp ${Math.round(Number(v) || 0).toLocaleString('id-ID')}`;
+  const rp = (v) => `Rp ${Math.round(Number(v) || 0).toLocaleString(lidNumLocale())}`;
   const skorParts = (scoreInfo?.parts || []).map(p =>
     `- ${p.label}: ${fmtScorePts(p.points)}/${p.max}. ${p.why}`
   ).join('\n');
@@ -22703,14 +22844,12 @@ SKOR PRODUK INI: ${scoreInfo.score}/100 — "${scoreInfo.label}". Komponennya (s
 ${skorParts}
 - Harga pasar (konteks, bukan komponen skor): median ${rp(skorStats.median)}, p25 ${rp(skorStats.p25)}, p75 ${rp(skorStats.p75)}
 ${scoreInfo.stillWorth ? '- Catatan: skor di bawah 70, tapi peluang tembus tinggi atau kompetisi rendah — pasar relatif terbuka.\n' : ''}` : '';
-  const lang = detectReplyLanguage(question);
+  const lang = replyLangFor(question);
   const langLabel = replyLanguageLabel(lang);
-  const voice = lang === 'en'
-    ? 'Reply in clear English (informal professional "you").'
-    : 'Jawab dalam Bahasa Indonesia informal ("kamu").';
+  const voice = replyVoice(lang);
 
   return `You are Laris AI, LarisID's product research assistant. ${voice}
-LANGUAGE: Write ONLY in ${langLabel}. If the user mixed languages, use the language that is most prevalent in their message — never answer in Bahasa Indonesia when they primarily wrote in English.
+LANGUAGE: Write ONLY in ${langLabel}. If the user wrote mainly in English, Bahasa Indonesia, or Simplified Chinese, follow that language. Never answer in a different language from the one they primarily wrote.
 ${aiDataContext()}
 PENTING:
 - Angka penjualan/harga/rating HARUS dari data berikut. Jangan mengarang statistik pasar.
@@ -22825,7 +22964,7 @@ function _gptBuildSpecStats(rows, question) {
     return b.matched.length - a.matched.length;
   });
   const lines = groups.slice(0, 8).map(g =>
-    `${g.label}: ${g.pct}% listing (${g.matched.length}/${total}), median harga Rp ${Math.round(g.medPrice).toLocaleString('id-ID')}, median terjual ${Math.round(g.medSold).toLocaleString('id-ID')}`
+    `${g.label}: ${g.pct}% listing (${g.matched.length}/${total}), median harga Rp ${Math.round(g.medPrice).toLocaleString(lidNumLocale())}, median terjual ${Math.round(g.medSold).toLocaleString(lidNumLocale())}`
   );
   return 'STATISTIK SPESIFIKASI (dari nama produk):\n' + lines.join('\n');
 }
@@ -22872,7 +23011,7 @@ function _gptPocketStats(rows) {
     .map(([n, s]) => ({ n, ...s }))
     .sort((a, b) => b.listings - a.listings || b.sold - a.sold);
   const lines = ranked.map(r =>
-    `${r.n} kantong: ${r.listings} listing (total terjual ${r.sold.toLocaleString('id-ID')})${r.topNames[0] ? ` — contoh: "${r.topNames[0]}"` : ''}`
+    `${r.n} kantong: ${r.listings} listing (total terjual ${r.sold.toLocaleString(lidNumLocale())})${r.topNames[0] ? ` — contoh: "${r.topNames[0]}"` : ''}`
   );
   const mode = ranked[0];
   const topMentioned = top.filter(r => {
@@ -23140,7 +23279,7 @@ function extractFactsFromText(text) {
       if (/rb|ribu|k/.test(unit)) rp = num * 1e3;
       else if (/jt|juta/.test(unit)) rp = num * 1e6;
       else if (/m|miliar/.test(unit)) rp = num * 1e9;
-      if (rp >= 10000) out.push(['modal', 'Rp' + Math.round(rp).toLocaleString('id-ID')]);
+      if (rp >= 10000) out.push(['modal', 'Rp' + Math.round(rp).toLocaleString(lidNumLocale())]);
     }
   }
   const margin = t.match(/(?:margin|untung|profit)\s*(?:minimal|target|sekitar)?\s*(\d{1,3})\s*%/);
@@ -23595,19 +23734,17 @@ async function askProductAi(chat, product, text, opts = {}) {
 function buildCategoryEvalSystemPrompt(category, types, question) {
   const rows = (types || []).slice(0, 15);
   const stats = rows.map((t, i) => {
-    const omset = Math.round(Number(t.omset_top15) || 0).toLocaleString('id-ID');
+    const omset = Math.round(Number(t.omset_top15) || 0).toLocaleString(lidNumLocale());
     const trend = Number(t.trend_delta_30d) || 0;
     const skor = _skorOf(t);
     return `${i + 1}. ${t.keyword} — skor ${skor ?? '?'}/100, ${t.n_sellers ?? '?'} seller, omset top15/bln ~Rp${omset}, breakout_rate ${t.breakout_rate ?? '?'}%, tren 30hr ${trend >= 0 ? '+' : ''}${trend}%`;
   }).join('\n');
-  const lang = detectReplyLanguage(question);
+  const lang = replyLangFor(question);
   const langLabel = replyLanguageLabel(lang);
-  const voice = lang === 'en'
-    ? 'Reply in clear English (informal professional "you").'
-    : 'Jawab dalam Bahasa Indonesia informal ("kamu").';
+  const voice = replyVoice(lang);
 
   return `You are Laris AI, LarisID's product research assistant. ${voice}
-LANGUAGE: Write ONLY in ${langLabel}.
+LANGUAGE: Write ONLY in ${langLabel}. If the user wrote mainly in English, Bahasa Indonesia, or Simplified Chinese, follow that language.
 ${aiDataContext()}
 User is deciding whether "${category}" is a good category to sell in on Shopee.
 PENTING:
@@ -23629,11 +23766,9 @@ ${stats || 'Belum ada data pasar yang cukup untuk kategori ini.'}`;
  * what made the old path answer with a clarification card instead of an answer.
  */
 function buildMarketAgentSystemPrompt(question, chat) {
-  const lang = detectReplyLanguage(question);
+  const lang = replyLangFor(question);
   const langLabel = replyLanguageLabel(lang);
-  const voice = lang === 'en'
-    ? 'Reply in clear English (informal professional "you").'
-    : 'Jawab dalam Bahasa Indonesia informal ("kamu").';
+  const voice = replyVoice(lang);
   const lower = String(question || '').toLowerCase();
   const city = state.onboarding?.city || '';
   const onboardCats = (state.onboarding?.categories || []).filter(Boolean).slice(0, 5);
@@ -23783,7 +23918,7 @@ function buildRencanaSystemPrompt(input) {
   const produk = String(input?.produk || '').trim();
   const kota = String(input?.kota || '').trim();
   const modal = Number(input?.modal) || 0;
-  const rp = (v) => `Rp ${Math.round(Number(v) || 0).toLocaleString('id-ID')}`;
+  const rp = (v) => `Rp ${Math.round(Number(v) || 0).toLocaleString(lidNumLocale())}`;
 
   const modalBlock = modal > 0
     ? `MODAL USER: ${rp(modal)} per unit (harga pokok, sudah dia sebut).
@@ -23804,7 +23939,7 @@ JANGAN mengklaim tahu di mana pembelinya berada.`
 
   return `You are Laris AI, pendamping riset untuk peserta kelas jualan LarisID.
 ${aiDataContext()}
-Jawab dalam Bahasa Indonesia informal ("kamu"). Tanpa emoji.
+${replyVoice(replyLangFor(''))} Tanpa emoji.
 
 TUGAS: user ini PENJUAL BARU yang mau mulai jual "${produk}". Susun rencana
 awal yang bisa dia kerjakan minggu ini, seluruhnya dari data LarisID.
@@ -23879,7 +24014,7 @@ async function runRencanaJualan(input, opts = {}) {
   const system = buildRencanaSystemPrompt(input) + memoryPromptBlock();
   const ask = [`Saya mau mulai jual ${produk}.`,
     input?.kota ? `Saya di ${input.kota}.` : '',
-    Number(input?.modal) > 0 ? `Modal saya Rp ${Math.round(input.modal).toLocaleString('id-ID')} per unit.` : '',
+    Number(input?.modal) > 0 ? `Modal saya Rp ${Math.round(input.modal).toLocaleString(lidNumLocale())} per unit.` : '',
   ].filter(Boolean).join(' ');
 
   const reply = await streamAssistantReply(loading, system, [{ role: 'user', content: ask }], {
@@ -26153,9 +26288,9 @@ function markTerlarisMinggu(rows) {
  * window — not vs lifetime sales. MISSION.md forbids dressing either of those up.
  */
 function terlarisTooltip(w) {
-  const units = Math.round(w.units).toLocaleString('id-ID');
+  const units = Math.round(w.units).toLocaleString(lidNumLocale());
   const span = w.spanDays > 0 ? `${w.spanDays} hari terakhir` : 'rentang scrape terakhir';
-  const prev = w.unitsPrev != null ? Math.round(w.unitsPrev).toLocaleString('id-ID') : null;
+  const prev = w.unitsPrev != null ? Math.round(w.unitsPrev).toLocaleString(lidNumLocale()) : null;
   return `Sekitar ${units} unit terjual per minggu — dihitung dari ${span} `
     + `(sampai ${fmtAnchorDate(w.anchor)}) lalu disetarakan ke 7 hari. `
     + (prev
@@ -26197,7 +26332,7 @@ function typeCardHtml(t, absIdx, animIdx, siblings, usedImgs, variant) {
     ? viewCountKey(t.rep_item_id, t.rep_shop_id) : '';
   const viewers = vk ? viewersYtdCached(t.rep_item_id, t.rep_shop_id) : 0;
   const viewsHtml = vk
-    ? `<span class="prod-card-views" hidden data-view-key="${esc(vk)}" title="Orang yang melihat produk ini di Laris tahun ini">${ico('eye', 11)}<span data-view-num>${viewers.toLocaleString('id-ID')}</span></span>`
+    ? `<span class="prod-card-views" hidden data-view-key="${esc(vk)}" title="Orang yang melihat produk ini di Laris tahun ini">${ico('eye', 11)}<span data-view-num>${viewers.toLocaleString(lidNumLocale())}</span></span>`
     : '';
   const isTrend = variant === 'trend';
   const isMeledak = variant === 'meledak';
@@ -26217,7 +26352,7 @@ function typeCardHtml(t, absIdx, animIdx, siblings, usedImgs, variant) {
     : (tlr ? terlarisBadgeHtml() : '');
   const wow = wk ? ((isTrend || isMeledak) ? homeWowHtml(wk) : terlarisWowHtml(wk)) : '';
   const soldLine = ((isTrend || isMeledak) && wk)
-    ? `<span class="prod-card-wk" title="${esc(terlarisTooltip(wk))}">~${Math.round(wk.units).toLocaleString('id-ID')} terjual</span>`
+    ? `<span class="prod-card-wk" title="${esc(terlarisTooltip(wk))}">~${Math.round(wk.units).toLocaleString(lidNumLocale())} terjual</span>`
     : '';
   return `<button type="button" class="prod-card ptype-card${extraClass}" data-ptype="${absIdx}" data-ptype-kw="${esc(t.keyword || '')}" style="animation-delay:${(animIdx % 3) * 0.06}s">
     ${badge}
@@ -26859,7 +26994,7 @@ function updateDirCount(total, shown, nearby) {
     ? `Menampilkan ${shown} dari ${total} produk terdekat`
     : `Menampilkan ${shown} dari ${total} produk`;
   el.textContent = unsold > 0
-    ? `${base} · ${unsold.toLocaleString('id-ID')} listing belum terjual tidak ditampilkan`
+    ? `${base} · ${unsold.toLocaleString(lidNumLocale())} listing belum terjual tidak ditampilkan`
     : base;
   // Runs on every repaint with `total` already in hand, which is why the export
   // button hangs off here rather than off gpt-dir-filters.js (mounts once).
@@ -27707,13 +27842,13 @@ function fmtAdminDate(iso) {
   try {
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return String(iso).slice(0, 10);
-    return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+    return d.toLocaleDateString(lidNumLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
   } catch (_) { return '—'; }
 }
 
 function admFmtNum(n) {
   if (n == null || Number.isNaN(Number(n))) return '—';
-  return Number(n).toLocaleString('id-ID');
+  return Number(n).toLocaleString(lidNumLocale());
 }
 
 function admDayKey(v) {
@@ -28512,7 +28647,7 @@ async function renderAdminMap() {
     const t = _admMapData.total || 0;
     const m = _admMapData.measured || 0;
     const pct = t ? Math.round((m / t) * 100) : 0;
-    note.textContent = `${t.toLocaleString('id-ID')} pengunjung · ${m.toLocaleString('id-ID')} lokasi terukur (${pct}%) · sisanya dialokasikan proporsional dari sebaran yang terukur`;
+    note.textContent = `${t.toLocaleString(lidNumLocale())} pengunjung · ${m.toLocaleString(lidNumLocale())} lokasi terukur (${pct}%) · sisanya dialokasikan proporsional dari sebaran yang terukur`;
   }
 }
 
@@ -28875,6 +29010,27 @@ function adminBindUi() {
   });
 }
 
+async function renderAdminLang() {
+  const host = $('adm-lang-body');
+  if (!host || !_supabase) return;
+  const names = { id: 'Indonesia', en: 'English', zh: '中文' };
+  try {
+    const { data, error } = await _supabase.rpc('admin_lang_stats');
+    if (error || !data || !data.langs) {
+      host.textContent = 'Belum ada data bahasa.';
+      return;
+    }
+    host.innerHTML = ['id', 'en', 'zh'].map((code) => {
+      const r = data.langs[code] || {};
+      const to = r.switched_to && typeof r.switched_to === 'object' ? r.switched_to : {};
+      const bits = Object.keys(to).map((k) => `${names[k] || k} ${to[k]}`).join(', ');
+      return `<p><strong>${names[code]}</strong> — diberi ${r.given || 0}, tetap ${r.kept || 0}, pindah ${r.switched || 0}${bits ? ` (${bits})` : ''}. Dipakai sekarang ${r.using || 0} (${r.using_accounts || 0} akun), kembali ${r.returned || 0}.</p>`;
+    }).join('');
+  } catch (_) {
+    host.textContent = 'Belum ada data bahasa.';
+  }
+}
+
 async function loadAdminDirectory() {
   adminBindUi();
   if (!isPlatformAdmin() || !_supabase) {
@@ -28896,6 +29052,7 @@ async function loadAdminDirectory() {
     renderAdminUsers();
     renderAdminKpis(_adminUsers);
     void renderAdminCategories(_adminUsers);
+    void renderAdminLang();
     void adminEnsureCohortOptions();
     const [statsRes, kpiRes, extRes] = await Promise.all([
       wrap(_supabase.rpc('admin_stats')),
@@ -28974,7 +29131,7 @@ async function loadAdminKeywordRequests() {
     const ready = rows.filter(r => r.status === 'ready').length;
     if (sumEl) sumEl.textContent = `${rows.length} permintaan · ${pending} menunggu data · ${ready} siap dikabari`;
     listEl.innerHTML = rows.length ? rows.map(r => {
-      const when = new Date(r.created_at).toLocaleString('id-ID',
+      const when = new Date(r.created_at).toLocaleString(lidNumLocale(),
         { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
       return `<div class="adm-fb-row${r.status === 'notified' ? ' is-done' : ''}">
         <div class="adm-fb-meta">
@@ -29015,7 +29172,7 @@ async function loadAdminKeywordRequests() {
           : 'Antrean kosong.';
       }
       dqEl.innerHTML = rows.length ? rows.map(r => {
-        const when = new Date(r.last_queued_at).toLocaleString('id-ID',
+        const when = new Date(r.last_queued_at).toLocaleString(lidNumLocale(),
           { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
         return `<div class="adm-fb-row${r.status === 'done' ? ' is-done' : ''}">
           <div class="adm-fb-meta">
@@ -29115,7 +29272,7 @@ async function loadAdminFeedback() {
     if (!rows.length) { listEl.textContent = 'Belum ada masukan.'; return; }
 
     listEl.innerHTML = rows.map((r) => {
-      const when = new Date(r.created_at).toLocaleString('id-ID',
+      const when = new Date(r.created_at).toLocaleString(lidNumLocale(),
         { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
       const prompt = r.page === 'superuser_prompt';
       const high = String(r.ai_priority || '').toLowerCase() === 'high'
@@ -29240,7 +29397,7 @@ function openAdminView() {
 function admEduFmtWhen(iso) {
   if (!iso) return '—';
   try {
-    return new Date(iso).toLocaleString('id-ID', {
+    return new Date(iso).toLocaleString(lidNumLocale(), {
       day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
     });
   } catch (_) {
@@ -29939,7 +30096,7 @@ function wireUi() {
       void exportLoadQuota().then(() => {
         try { window.GptProfile && window.GptProfile.refreshUsage && window.GptProfile.refreshUsage(); } catch (_) {}
       });
-    } else if (confirm('Keluar dari akun?')) {
+    } else if (confirm(lidT('Keluar dari akun?'))) {
       void signOut();
     }
   });
@@ -30140,7 +30297,26 @@ function attachAlatPreview() {
   });
 }
 
+async function _lidBootLanguage() {
+  try { window.LarisI18n?.flushTrack?.(); } catch (_) {}
+  let geo;
+  const cached = _lidReadGeoCache();
+  if (cached !== undefined) geo = cached;
+  else geo = await _lidResolveVisitorGeo();
+  try { window.LarisI18n?.applyCountry?.(geo && geo.country ? geo.country : null); } catch (_) {}
+}
+
+window.addEventListener('lid-lang', () => {
+  try {
+    document.querySelectorAll('canvas').forEach((c) => {
+      const chart = window.Chart?.getChart?.(c);
+      if (chart) chart.update();
+    });
+  } catch (_) {}
+});
+
 async function boot() {
+  void _lidBootLanguage();
   loadLocalState();
   recomputeLearnedCategories();
   // Merdeka decorations — self-gates to August WIB, no-ops the rest of the year.
@@ -30320,7 +30496,7 @@ let _supSource      = 'tab';
 let _supRenderedRows = [];
 
 function _supNum(n) {
-  return Number.isFinite(n) ? Number(n).toLocaleString('id-ID') : null;
+  return Number.isFinite(n) ? Number(n).toLocaleString(lidNumLocale()) : null;
 }
 
 /** Mirrors arm A: activity_events (AB-stamped by logUserEvent) + Clarity. */
@@ -30851,7 +31027,7 @@ let _exportListeners = false;
 let _exportReqId = null;          // survives a reload mid-request, so a retry replays
 
 function exportBrandLine(extra) {
-  const when = new Date().toLocaleString('id-ID', {
+  const when = new Date().toLocaleString(lidNumLocale(), {
     timeZone: 'Asia/Jakarta', day: 'numeric', month: 'short', year: 'numeric',
     hour: '2-digit', minute: '2-digit',
   });

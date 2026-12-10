@@ -103,7 +103,7 @@
     if (!Number.isFinite(n) || n <= 0) return '';
     if (n >= 1e9) return '≈ Rp ' + (n / 1e9).toFixed(1).replace('.', ',') + ' M';
     if (n >= 1e6) return '≈ Rp ' + (n / 1e6).toFixed(1).replace('.', ',') + ' jt';
-    return '≈ Rp ' + Math.round(n).toLocaleString('id-ID');
+    return '≈ Rp ' + Math.round(n).toLocaleString(lidNumLocale());
   }
 
   function asListing(r) {
@@ -336,7 +336,7 @@
       ? '<img class="ddr-hero-img" src="' + esc(p.image_url) + '" alt="">'
       : '<div class="ddr-hero-img ddr-hero-ph"></div>';
     var boughtLine = bought != null
-      ? Number(bought).toLocaleString('id-ID') + '+ / bulan (badge Amazon)'
+      ? Number(bought).toLocaleString(lidNumLocale()) + '+ / bulan (badge Amazon)'
       : 'Amazon tidak menampilkan badge penjualan untuk listing ini';
     var omsetLine = omset
       ? fmtO(omset) + ' <span class="omset-chip omset-chip--perkiraan">perkiraan</span>'
@@ -363,7 +363,7 @@
             '<div class="stat"><div class="stat-num">' + omsetLine + '</div><div class="stat-label">Omset/bulan</div>' +
               '<div class="stat-sub">harga × terjual/bln</div></div>' +
             '<div class="stat"><div class="stat-num">' + esc(boughtLine) + '</div><div class="stat-label">Terjual/bln</div></div>' +
-            '<div class="stat"><div class="stat-num">' + (p.reviews ? Number(p.reviews).toLocaleString('id-ID') : '0') +
+            '<div class="stat"><div class="stat-num">' + (p.reviews ? Number(p.reviews).toLocaleString(lidNumLocale()) : '0') +
               '</div><div class="stat-label">Review</div>' +
               (p.rating != null ? '<div class="stat-sub">rating ' + String(p.rating).replace('.', ',') + '</div>' : '') +
             '</div>' +

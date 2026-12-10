@@ -11,6 +11,7 @@
   gtag('config', 'AW-862519971');
 </script>
 <meta charset="UTF-8">
+<script src="/js/lid-i18n.js?v=20261210h"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=overlays-content">
 <script>
 (function () {
@@ -552,7 +553,7 @@ a.side-btn { text-decoration: none; box-sizing: border-box; color: var(--ink); }
 }
 .main-top-auth,
 .main-top-user {
-  display: flex; align-items: center; gap: 8px; margin-left: auto;
+  display: flex; align-items: center; gap: 8px; margin-left: 8px;
 }
 /* Sticky Produk search strip — visually separate from .main-top header.
    Tokopedia-inspired: Kategori trigger + search field + autocomplete. */
@@ -10769,6 +10770,16 @@ body.view-chat .sfb-card {
         </a>
         <button type="button" class="brand-beta" id="beta-badge-mobile" title="Apa yang baru">Beta</button>
       </div>
+      <div class="lang-switch" id="lang-switch" data-no-i18n>
+        <button type="button" class="lang-switch-btn" id="lang-switch-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Bahasa Indonesia">
+          <span id="lang-switch-label">ID</span>
+        </button>
+        <ul class="lang-switch-menu" id="lang-switch-menu" role="listbox" hidden>
+          <li role="none"><button type="button" role="option" data-lang="id">Bahasa Indonesia</button></li>
+          <li role="none"><button type="button" role="option" data-lang="en">English</button></li>
+          <li role="none"><button type="button" role="option" data-lang="zh">简体中文</button></li>
+        </ul>
+      </div>
       <div class="main-top-auth" id="auth-header">
         <button type="button" class="btn-login" id="btn-login">Login</button>
         <button type="button" class="btn-daftar" id="btn-signup">Daftar Gratis</button>
@@ -10849,6 +10860,7 @@ body.view-chat .sfb-card {
           <div class="results-bar-suggestions" id="results-bar-suggestions" role="listbox" hidden></div>
         </form>
       </div>
+      <p class="lid-search-hint" hidden>Kata produk dalam Bahasa Indonesia paling mudah ditemukan.</p>
       <div class="results-bar-mega" id="results-bar-mega" hidden role="dialog" aria-label="Kategori produk">
         <div class="results-bar-mega-cats" id="results-bar-mega-cats" role="listbox" aria-label="Daftar kategori"></div>
         <div class="results-bar-mega-subs" id="results-bar-mega-subs"></div>
@@ -11434,6 +11446,7 @@ body.view-chat .sfb-card {
 
               <div class="finder-atau">Atau</div>
             <form class="home-composer" id="hero-form">
+              <p class="lid-search-hint" hidden>Kata produk dalam Bahasa Indonesia paling mudah ditemukan.</p>
               <div class="composer">
                 <textarea id="hero-input" rows="1" placeholder="Cari produk atau tanya apa saja..."></textarea>
                 <button type="submit" class="composer-send" aria-label="Kirim">
@@ -12167,7 +12180,7 @@ body.view-chat .sfb-card {
             </div>
           </div>
         </div>
-        <div class="view" id="view-admin">
+        <div class="view" id="view-admin" data-no-i18n>
           <div class="adm-dash">
             <div class="adm-dash-head">
               <div>
@@ -12184,6 +12197,11 @@ body.view-chat .sfb-card {
               </div>
             </div>
             <div id="admin-sample-banner" class="admin-banner" hidden></div>
+            <section class="adm-card adm-card-pad" id="adm-lang">
+              <h3 class="adm-card-title">Bahasa</h3>
+              <p class="dd-sub">Satu orang = satu peramban. Dihitung sejak pelacakan bahasa hidup. “Diberi” hanya yang bahasa pertamanya dari negara, bukan dari pilihan sendiri.</p>
+              <div id="adm-lang-body" class="dd-sub">Memuat…</div>
+            </section>
 
             <div class="adm-kpis" id="admin-stats">
               <article class="adm-card adm-kpi adm-kpi--signups">
@@ -13325,32 +13343,32 @@ body.view-chat .sfb-card {
 <script src="/js/changelog.js?v=20261027trend" defer></script>
 <script defer src="/js/gpt-dir-filters.js?v=20260911c"></script>
 <script defer src="/js/gpt-dir-workbench.js?v=20260929a"></script>
-<script defer src="/js/gpt-activity.js?v=20260929b"></script>
-<script defer src="/js/gpt-dir-hero.js?v=20260824a"></script>
+<script defer src="/js/gpt-activity.js?v=20261210a"></script>
+<script defer src="/js/gpt-dir-hero.js?v=20261210a"></script>
 <script defer src="/js/gpt-dir-home.js?v=20260824d"></script>
-<script defer src="/js/gpt-photo-analyze.js?v=20260824a"></script>
+<script defer src="/js/gpt-photo-analyze.js?v=20261210a"></script>
 <script defer src="/js/gpt-referral.js?v=20260821a"></script>
-<script defer src="/js/gpt-profile.js?v=20260929e"></script>
-<script defer src="/js/gpt-community-board.js?v=20260929f"></script>
+<script defer src="/js/gpt-profile.js?v=20261210a"></script>
+<script defer src="/js/gpt-community-board.js?v=20261210a"></script>
 <script defer src="/js/laris-cohort.js?v=20260908j"></script>
 <script defer src="/js/laris-mascot-rigs.js?v=20260907k"></script>
 <script defer src="/js/laris-mascot.js?v=20260907k"></script>
-<script defer src="/js/gpt-chat-memory.js?v=20260908a"></script>
+<script defer src="/js/gpt-chat-memory.js?v=20261210a"></script>
 <!-- laris-tracker.js (167KB) also used to load here for every visitor.
      Lighthouse mobile: 40.9KB of its 49KB transfer went unused on a normal
      visit. ensureTracker() in gpt-app.js pulls it on first tracker use. -->
 <!-- admin-map.js and winback-admin.js used to load here for every visitor.
      Both are admin-only; gpt-app.js now pulls them on demand via
      larisLoadScript() when the admin view actually renders. -->
-<script src="/js/peta-peluang.js?v=20261106dir1" defer></script>
-<script src="/js/pasar-compare.js?v=20260905b" defer></script>
+<script src="/js/peta-peluang.js?v=20261210a" defer></script>
+<script src="/js/pasar-compare.js?v=20261210a" defer></script>
 <script src="/js/marketplace-fees.js?v=20260908a" defer></script>
-<script src="/js/expor-pasar.js?v=20260915a" defer></script>
-<script src="/js/gpt-belajar.js?v=20261017f" defer></script>
-<script src="/js/mytoko-bench.js?v=20261103logo1" defer></script>
-<script src="/js/gpt-alat-preview.js?v=20261103short1" defer></script>
+<script src="/js/expor-pasar.js?v=20261210a" defer></script>
+<script src="/js/gpt-belajar.js?v=20261210a" defer></script>
+<script src="/js/mytoko-bench.js?v=20261210a" defer></script>
+<script src="/js/gpt-alat-preview.js?v=20261210a" defer></script>
 <script src="/js/omset-week-shape.js?v=20261021shape1" defer></script>
-<script src="/js/gpt-app.js?v=20261106ext1" defer></script>
+<script src="/js/gpt-app.js?v=20261210a" defer></script>
 <style>
 .hl-hero-ctas-alat { display: none; }
 html.alat-preview #finder-xp-step { display: none; }

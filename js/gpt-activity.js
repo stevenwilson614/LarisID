@@ -26,7 +26,7 @@
     if (!iso) return '';
     var d = new Date(iso);
     if (Number.isNaN(d.getTime())) return '';
-    return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+    return d.toLocaleDateString(lidNumLocale(), { day: 'numeric', month: 'short' });
   }
 
   function items() {
@@ -231,7 +231,7 @@
     if (hours < 24) return hours + ' jam lalu';
     var days = Math.round(hours / 24);
     if (days < 7) return days + ' hari lalu';
-    return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+    return d.toLocaleDateString(lidNumLocale(), { day: 'numeric', month: 'short' });
   }
 
   function unreadCount() {

@@ -43,7 +43,7 @@
 
   function formatDate(iso) {
     try {
-      return new Date(iso).toLocaleDateString('id-ID', {
+      return new Date(iso).toLocaleDateString(lidNumLocale(), {
         day: 'numeric', month: 'short', year: 'numeric',
       });
     } catch (e) {
@@ -541,7 +541,7 @@
   }
 
   async function deletePost(postId) {
-    if (!confirm(isDiskusi() ? 'Hapus pertanyaan ini? Balasan ikut terhapus.' : 'Hapus usulan ini? Komentar ikut terhapus.')) return;
+    if (!confirm(lidT(isDiskusi() ? 'Hapus pertanyaan ini? Balasan ikut terhapus.' : 'Hapus usulan ini? Komentar ikut terhapus.'))) return;
     const { error } = await _opts.supabase.from('feature_requests').delete().eq('id', postId);
     if (error) {
       _opts.toast('Gagal menghapus.');
@@ -598,7 +598,7 @@
   }
 
   async function deleteComment(postId, commentId) {
-    if (!confirm('Hapus balasan ini?')) return;
+    if (!confirm(lidT('Hapus balasan ini?'))) return;
     const { error } = await _opts.supabase.from('feature_request_comments').delete().eq('id', commentId);
     if (error) {
       _opts.toast('Gagal menghapus balasan.');
@@ -1238,7 +1238,7 @@
       if (compact) wrap.open = false;
       const provinces = data.provinces || [];
       list.innerHTML = compact
-        ? provinces.map((p) => `<li><span>${_opts.esc(p.province)}</span><b>${(p.n || 0).toLocaleString('id-ID')}</b></li>`).join('')
+        ? provinces.map((p) => `<li><span>${_opts.esc(p.province)}</span><b>${(p.n || 0).toLocaleString(lidNumLocale())}</b></li>`).join('')
         : '';
       if (label) label.textContent = `Lihat sebaran per provinsi (${provinces.length})`;
     }

@@ -51,7 +51,7 @@
   function fmtRp(n) {
     var x = Number(n);
     if (!Number.isFinite(x)) return '—';
-    return 'Rp ' + Math.round(x).toLocaleString('id-ID');
+    return 'Rp ' + Math.round(x).toLocaleString(lidNumLocale());
   }
 
   function fmtRpShort(n) {
@@ -59,7 +59,7 @@
     if (!Number.isFinite(x)) return '—';
     if (x >= 1e9) return 'Rp ' + (x / 1e9).toFixed(1).replace('.', ',').replace(',0', '') + ' M';
     if (x >= 1e6) return 'Rp ' + (x / 1e6).toFixed(x >= 1e8 ? 0 : 1).replace('.', ',').replace(',0', '') + ' jt';
-    if (x >= 1e3) return 'Rp ' + Math.round(x / 1e3).toLocaleString('id-ID') + ' rb';
+    if (x >= 1e3) return 'Rp ' + Math.round(x / 1e3).toLocaleString(lidNumLocale()) + ' rb';
     return fmtRp(x);
   }
 
@@ -68,7 +68,7 @@
     if (!Number.isFinite(x)) return '—';
     if (x >= 1e6) return (x / 1e6).toFixed(1).replace('.', ',').replace(',0', '') + ' jt';
     if (x >= 1e3) return (x / 1e3).toFixed(1).replace('.', ',').replace(',0', '') + ' rb';
-    return Math.round(x).toLocaleString('id-ID');
+    return Math.round(x).toLocaleString(lidNumLocale());
   }
 
   function fmtRating(n) {

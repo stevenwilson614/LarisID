@@ -290,6 +290,9 @@
                 'Judul: <judul produk yang SEO-friendly untuk Shopee, maks 100 karakter>\n',
                 'Deskripsi: <2-3 kalimat deskripsi jual yang menarik>\n',
                 'Harga: <perkiraan rentang harga jual yang wajar dalam Rupiah>',
+                '\nBahasa jawaban: ',
+                (document.documentElement.dataset.lidLang === 'zh' ? 'Simplified Chinese' : document.documentElement.dataset.lidLang === 'en' ? 'English' : 'Bahasa Indonesia'),
+                '. Judul, Deskripsi, dan Harga ditulis dalam bahasa itu. Tetap pakai Rp.',
               ].join('');
 
               const messages = [

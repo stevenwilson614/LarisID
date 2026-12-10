@@ -25,7 +25,7 @@ LarisID membantu orang Indonesia memulai dan menjalankan bisnis e-commerce yang 
 Antarmukanya berbentuk percakapan (chat). Pengguna menulis rencana jualannya dengan bahasa sehari-hari, lalu LarisID menjawab dengan produk-produk nyata dari data Shopee beserta angkanya, dan bisa diteruskan ke analisa mendalam per produk. Semua jawaban berasal dari data listing yang di-scrape, bukan karangan model bahasa.
 
 - Website: https://larisid.com/
-- Bahasa utama: Indonesia (id)
+- Bahasa utama: Indonesia (id). The same pages can also be shown in English or Simplified Chinese from the language button; product data, search, and page titles stay Indonesian.
 - Marketplace: Shopee, TikTok Shop, Tokopedia, Lazada, Blibli (Indonesia)
 - Model harga: Rp 0 — gratis seluruhnya, selamanya, tanpa paket berbayar
 

@@ -165,7 +165,7 @@
   function fmtRp(n) {
     var x = Number(n);
     if (!Number.isFinite(x)) return '—';
-    return 'Rp ' + Math.round(x).toLocaleString('id-ID');
+    return 'Rp ' + Math.round(x).toLocaleString(lidNumLocale());
   }
   function fmtN(n) {
     var x = Number(n);

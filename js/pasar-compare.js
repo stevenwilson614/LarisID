@@ -43,7 +43,7 @@
   }
   function fmtInt(n) {
     if (n == null) return '—';
-    return Math.round(n).toLocaleString('id-ID');
+    return Math.round(n).toLocaleString(lidNumLocale());
   }
   function fmtCompact(n) {
     if (n == null) return '—';
