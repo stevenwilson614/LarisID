@@ -43,16 +43,34 @@ jobs:
             _site/ root@84.247.147.205:/root/larisid-infra/docker/volumes/www/larisid/
 
       - name: Ping IndexNow (Bing)
+        # The URL list used to be a jq --argjson argument. Past ~3k sitemap
+        # locs that exceeds ARG_MAX ("Argument list too long") and fails the
+        # deploy after the files have already synced. Build each body from a
+        # file and post at most 10,000 URLs per IndexNow request.
         run: |
+          set -euo pipefail
           KEY=55677968d982482614b7ad24398e836c
-          URLS=$(grep -oE '<loc>[^<]+</loc>' sitemap.xml | sed -E 's#</?loc>##g')
-          JSON=$(jq -n \
-            --arg host "larisid.com" \
-            --arg key "$KEY" \
-            --arg keyloc "https://larisid.com/$KEY.txt" \
-            --argjson urls "$(printf '%s\n' $URLS | jq -R . | jq -s .)" \
-            '{host:$host,key:$key,keyLocation:$keyloc,urlList:$urls}')
-          echo "Submitting $(echo "$URLS" | wc -l | tr -d ' ') URLs to IndexNow..."
-          curl -sS -X POST "https://api.indexnow.org/indexnow" \
-            -H "Content-Type: application/json; charset=utf-8" \
-            -d "$JSON" -w "\nIndexNow HTTP %{http_code}\n" || true
+          URLFILE="$(mktemp)"
+          grep -oE '<loc>[^<]+</loc>' sitemap.xml | sed -E 's#</?loc>##g' | sed '/^$/d' > "$URLFILE"
+          TOTAL=$(wc -l < "$URLFILE" | tr -d ' ')
+          echo "Submitting ${TOTAL} URLs to IndexNow in batches of 10000..."
+          if [[ "$TOTAL" -eq 0 ]]; then
+            echo "No sitemap URLs; skipping IndexNow."
+            exit 0
+          fi
+          BATCHDIR="$(mktemp -d)"
+          split -l 10000 "$URLFILE" "${BATCHDIR}/batch-"
+          n=0
+          for batch in "${BATCHDIR}"/batch-*; do
+            n=$((n + 1))
+            COUNT=$(wc -l < "$batch" | tr -d ' ')
+            BODY="${BATCHDIR}/body-${n}.json"
+            jq -Rn --arg host "larisid.com" --arg key "$KEY" --arg keyloc "https://larisid.com/${KEY}.txt" \
+              '{host:$host, key:$key, keyLocation:$keyloc, urlList:[inputs | select(length > 0)]}' \
+              < "$batch" > "$BODY"
+            echo "Batch ${n}: ${COUNT} URLs"
+            curl -sS -X POST "https://api.indexnow.org/indexnow" \
+              -H "Content-Type: application/json; charset=utf-8" \
+              --data-binary @"$BODY" \
+              -w "\nIndexNow HTTP %{http_code}\n" || true
+          done
