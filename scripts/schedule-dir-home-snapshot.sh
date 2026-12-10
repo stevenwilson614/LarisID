@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Write /data/dir-home.json on Contabo every day after the matview refresh.
-# refresh-breakout-matviews runs at 16:15 UTC and can take a while, so this
-# job is 18:00 UTC (01:00 WIB). That single daily run is both the post-refresh
+# refresh-breakout-matviews runs at 19:15 UTC and can take a while, so this
+# job is 21:00 UTC (04:00 WIB). That single daily run is both the post-refresh
 # hook and the backstop.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -26,11 +26,11 @@ if [[ ! -x "\$NODE" ]]; then
   rm -f /tmp/node-v20.tar.xz
 fi
 "\$NODE" "$REMOTE_SCRIPT" --out "$REMOTE_OUT"
-LINE="0 18 * * * \$NODE $REMOTE_SCRIPT --out $REMOTE_OUT >> /var/log/dir-home-snapshot.log 2>&1"
+LINE="0 21 * * * \$NODE $REMOTE_SCRIPT --out $REMOTE_OUT >> /var/log/dir-home-snapshot.log 2>&1"
 ( crontab -l 2>/dev/null | grep -v 'build-dir-home-snapshot' || true
   echo "\$LINE"
 ) | crontab -
 crontab -l | grep build-dir-home-snapshot
 REMOTE
 
-echo "OK — dir-home snapshot daily at 18:00 UTC (01:00 WIB), after refresh-breakout-matviews"
+echo "OK — dir-home snapshot daily at 21:00 UTC (04:00 WIB), after refresh-breakout-matviews"

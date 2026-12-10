@@ -19,6 +19,22 @@ serve(async (req) => {
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
   const alerts: string[] = []
 
+  // Extension rows keep listings.scraped_at fresh, so a silent catalog scraper
+  // (scraped_24h = 0 for 22 days) never tripped the check below.
+  const { data: health, error: healthErr } = await db.from('v_scrape_health')
+    .select('scraped_24h,tracked_products,tracked_stale_today')
+    .limit(1)
+    .maybeSingle()
+  if (healthErr) {
+    alerts.push(`v_scrape_health unreadable: ${healthErr.message}`)
+  } else {
+    const scraped24 = Number(health?.scraped_24h || 0)
+    const tracked = Number(health?.tracked_products || 0)
+    const stale = Number(health?.tracked_stale_today || 0)
+    if (scraped24 === 0) alerts.push('catalog scraper silent: v_scrape_health.scraped_24h = 0')
+    if (tracked > 0 && stale >= tracked) alerts.push(`tracked products all stale: ${stale}/${tracked}`)
+  }
+
   const { data: scrape } = await db.from('listings').select('scraped_at').order('scraped_at', { ascending: false }).limit(1)
   const scrapedAt = scrape?.[0]?.scraped_at ? new Date(scrape[0].scraped_at) : null
   if (!scrapedAt || Date.now() - scrapedAt.getTime() > 20 * 864e5) {
@@ -44,13 +60,64 @@ serve(async (req) => {
   }
 
   const token = Deno.env.get('FONNTE_API_TOKEN')
-  const dest = waTarget(Deno.env.get('RISE_OPS_WA') || '')
-  if (token && dest) {
-    await fetch('https://api.fonnte.com/send', {
-      method: 'POST',
-      headers: { Authorization: token, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ target: dest, message: 'LarisID ops-watchdog\n' + alerts.join('\n') }),
-    })
+  const deviceReady = Deno.env.get('FONNTE_DEVICE_READY') === 'true'
+  const envPhones = String(Deno.env.get('RISE_OPS_WA') || '')
+    .split(/[,;\s]+/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+  const { data: rpcPhones } = await db.rpc('ssis_ops_wa_targets')
+  const fromRpc = (Array.isArray(rpcPhones) ? rpcPhones : [])
+    .map((r: { phone?: string }) => r?.phone)
+    .filter(Boolean)
+  const seen = new Set<string>()
+  const targets: string[] = []
+  for (const raw of [...envPhones, ...fromRpc]) {
+    const t = waTarget(String(raw))
+    if (t && !seen.has(t)) {
+      seen.add(t)
+      targets.push(t)
+    }
   }
-  return new Response(JSON.stringify({ ok: true, alerts, sent: !!(token && dest) }), { headers: { 'Content-Type': 'application/json' } })
+  let sentN = 0
+  if (token && deviceReady && targets.length) {
+    const message = 'LarisID ops-watchdog\n' + alerts.join('\n')
+    for (const target of targets) {
+      const res = await fetch('https://api.fonnte.com/send', {
+        method: 'POST',
+        headers: { Authorization: token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ target, message }),
+      })
+      if (res.ok) sentN += 1
+    }
+  }
+  // The only stored admin number is not an Indonesian mobile, so the WhatsApp
+  // sender refuses it. Email still lands, which is what makes a silent scraper
+  // visible the same day.
+  let emailed = false
+  if (sentN === 0) {
+    const key = Deno.env.get('RESEND_API_KEY')
+    const from = Deno.env.get('RESEND_FROM_EMAIL')
+    if (key && from) {
+      const res = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          from,
+          to: ['stevenwilson614@gmail.com'],
+          subject: 'LarisID ops-watchdog',
+          text: alerts.join('\n'),
+        }),
+      })
+      emailed = res.ok
+    }
+  }
+  return new Response(JSON.stringify({
+    ok: true,
+    alerts,
+    sent: sentN > 0 || emailed,
+    sent_n: sentN,
+    emailed,
+    targets: targets.length,
+    device_ready: deviceReady,
+  }), { headers: { 'Content-Type': 'application/json' } })
 })

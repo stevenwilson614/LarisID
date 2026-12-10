@@ -43,8 +43,8 @@ default page (no search, no category) paints `/data/dir-home.json` first:
 app JS. A file younger than 36 hours is memoized and the database is not
 called. A missing or older file falls back to `listings_home`, then momentum.
 A 10-minute `sessionStorage` copy (`lid_dir_home_v1`) still covers a second
-open in the same tab. The file is rebuilt daily at 18:00 UTC, after
-`refresh_breakout_matviews` (16:15 UTC). Category browse fetches
+open in the same tab. The file is rebuilt daily at 21:00 UTC, after
+`refresh_breakout_matviews` (19:15 UTC). Category browse fetches
 40 `product_types_v` rows (not 1000) — only the top 15 keywords feed listings.
 
 `renderDirectory` paints a memo, session copy, or the static file immediately.

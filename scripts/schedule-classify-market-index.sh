@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# After nightly matview rebuild (16:15 UTC), classify unknown / parent-less
-# brand+shop markets via DeepSeek. 16:45 UTC = 23:45 WIB.
+# After nightly matview rebuild (19:15 UTC), classify unknown / parent-less
+# brand+shop markets via DeepSeek. 19:45 UTC = 02:45 WIB.
 set -euo pipefail
 KEY="${LARISID_SSH_KEY:-$HOME/.ssh/larisid_hetzner}"
 HOST="${LARISID_SSH_HOST:-root@84.247.147.205}"
@@ -17,7 +17,7 @@ docker exec -i supabase-db psql -U postgres -d postgres -v ON_ERROR_STOP=1 <<SQL
 select cron.unschedule(jobid) from cron.job where jobname = 'classify-market-index';
 select cron.schedule(
   'classify-market-index',
-  '45 16 * * *',
+  '45 19 * * *',
   \$cron\$
   select net.http_post(
     url     := 'http://kong:8000/functions/v1/classify-market-index',
@@ -30,4 +30,4 @@ select jobname, schedule, active from cron.job
  where jobname = 'classify-market-index';
 SQL
 REMOTE
-echo "OK — classify-market-index scheduled 16:45 UTC daily (23:45 WIB), after refresh-breakout-matviews"
+echo "OK — classify-market-index scheduled 19:45 UTC daily (02:45 WIB), after refresh-breakout-matviews"

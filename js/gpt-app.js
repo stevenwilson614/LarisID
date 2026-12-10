@@ -616,11 +616,17 @@ function _ceFlush(useKeepalive) {
   function report(kind, msg, extra) {
     const key = String(msg || '').slice(0, 180);
     if (!key || seen.has(key) || seen.size > 40) return;
+    const blob = [key, extra && extra.source, extra && extra.stack].join('\n');
+    // Extensions and in-app browsers. About a third of js_error rows, none of them ours.
+    if (blob.includes('chrome-extension://') || blob.includes('iabjs://') || blob.includes('WebViewJavascriptBridge')) return;
     seen.add(key);
     logClientEvent('js_error', { kind, message: key, ...(extra || {}) });
   }
   window.addEventListener('error', (ev) => {
-    report('onerror', ev.message || ev.error, { source: ev.filename, line: ev.lineno });
+    const stack = String((ev.error && ev.error.stack) || '').slice(0, 500);
+    report('onerror', ev.message || ev.error, {
+      source: ev.filename, line: ev.lineno, ...(stack ? { stack } : {}),
+    });
   });
   window.addEventListener('unhandledrejection', (ev) => {
     const reason = ev.reason;
@@ -647,6 +653,9 @@ function logClientEvent(eventType, props) {
   if (_ceQueue.length >= _CE_MAX_BATCH) { _ceFlush(false); return; }
   if (!_ceTimer) _ceTimer = setTimeout(() => _ceFlush(false), _CE_FLUSH_MS);
 }
+// js/lid-i18n.js sits outside this file's scope and records lang_shown /
+// lang_switch through this. Without it no language event is ever stored.
+window.logClientEvent = logClientEvent;
 
 // A visit that ends is a visit whose tail must still be recorded — pagehide and
 // the hidden transition are the only reliable end-of-visit signals on mobile.
@@ -2003,6 +2012,7 @@ function fmtSold(n) {
     return String(Math.round(n));
   }
   if (lang === 'en') {
+    if (n >= 1e9) return _lidTrim(n / 1e9) + 'B';
     if (n >= 1e6) return _lidTrim(n / 1e6) + 'M';
     if (n >= 1e3) return _lidTrim(n / 1e3) + 'K';
     return String(Math.round(n));
@@ -2128,13 +2138,16 @@ function mdToHtml(raw) {
     // http(s) can get through — no javascript: or data: URLs.
     .replace(/\[([^\]\n]+)\]\((https?:&#x2F;&#x2F;[^)\s]+|https?:\/\/[^)\s]+)\)/g,
              (_m, label, href) => `<a href="${href.replace(/&#x2F;/g, '/')}" target="_blank" rel="noopener noreferrer">${label}</a>`);
+  // Model-written text is never run through the page translator: a reply
+  // stays in the language it was written in (docs/i18n.md).
+  const NI = ' data-no-i18n';
   const out = [];
   let inFence = false;
   let fence = [];
   let list = null;   // 'ul' | 'ol' currently open
   let para = [];
   let table = null;  // { head: [...], rows: [[...]] } currently open
-  const flushPara = () => { if (para.length) { out.push(`<p>${inline(para.join('<br>'))}</p>`); para = []; } };
+  const flushPara = () => { if (para.length) { out.push(`<p${NI}>${inline(para.join('<br>'))}</p>`); para = []; } };
   const flushList = () => { if (list) { out.push(`</${list}>`); list = null; } };
   // Tables scroll inside their own container: a wide comparison must never make
   // the whole chat scroll sideways on mobile.
@@ -2142,7 +2155,7 @@ function mdToHtml(raw) {
     if (!table) return;
     const th = table.head.map(c => `<th>${inline(c)}</th>`).join('');
     const tb = table.rows.map(r => `<tr>${r.map(c => `<td>${inline(c)}</td>`).join('')}</tr>`).join('');
-    out.push(`<div class="md-table-wrap"><table class="md-table"><thead><tr>${th}</tr></thead><tbody>${tb}</tbody></table></div>`);
+    out.push(`<div class="md-table-wrap"${NI}><table class="md-table"><thead><tr>${th}</tr></thead><tbody>${tb}</tbody></table></div>`);
     table = null;
   };
   const cells = (line) => line.replace(/^\||\|$/g, '').split('|').map(c => c.trim());
@@ -2165,7 +2178,7 @@ function mdToHtml(raw) {
     if (table) flushTable();
     // Fenced code blocks — emitted verbatim, never inline-formatted.
     if (/^```/.test(line)) {
-      if (inFence) { out.push(`<pre><code>${fence.join('\n')}</code></pre>`); fence = []; inFence = false; }
+      if (inFence) { out.push(`<pre${NI}><code>${fence.join('\n')}</code></pre>`); fence = []; inFence = false; }
       else { flushPara(); flushList(); inFence = true; }
       continue;
     }
@@ -2174,12 +2187,12 @@ function mdToHtml(raw) {
     const h  = line.match(/^#{1,4}\s+(.*)$/);
     const ul = line.match(/^[-•*]\s+(.*)$/);
     const ol = line.match(/^\d{1,2}[.)]\s+(.*)$/);
-    if (h)  { flushPara(); flushList(); out.push(`<h4>${inline(h[1])}</h4>`); continue; }
-    if (ul) { flushPara(); if (list !== 'ul') { flushList(); out.push('<ul>'); list = 'ul'; } out.push(`<li>${inline(ul[1])}</li>`); continue; }
-    if (ol) { flushPara(); if (list !== 'ol') { flushList(); out.push('<ol>'); list = 'ol'; } out.push(`<li>${inline(ol[1])}</li>`); continue; }
+    if (h)  { flushPara(); flushList(); out.push(`<h4${NI}>${inline(h[1])}</h4>`); continue; }
+    if (ul) { flushPara(); if (list !== 'ul') { flushList(); out.push(`<ul${NI}>`); list = 'ul'; } out.push(`<li>${inline(ul[1])}</li>`); continue; }
+    if (ol) { flushPara(); if (list !== 'ol') { flushList(); out.push(`<ol${NI}>`); list = 'ol'; } out.push(`<li>${inline(ol[1])}</li>`); continue; }
     flushList(); para.push(line);
   }
-  if (inFence && fence.length) out.push(`<pre><code>${fence.join('\n')}</code></pre>`);
+  if (inFence && fence.length) out.push(`<pre${NI}><code>${fence.join('\n')}</code></pre>`);
   flushPara(); flushList(); flushTable();
   return out.join('');
 }
@@ -2199,7 +2212,8 @@ function formatCountdown(resetAt) {
   const m = Math.floor((ms % 3600000) / 60000);
   const lang = lidLang();
   if (lang === 'zh') return h >= 1 ? `${h}小时${m}分钟` : `${m}分钟`;
-  if (lang === 'en') return h >= 1 ? `${h} hr ${m} min` : `${m} min`;
+  // English hours are "h": "hr" is the Indonesian short form for days.
+  if (lang === 'en') return h >= 1 ? `${h}h ${m}m` : `${m} min`;
   if (h >= 1) return `${h} jam ${m} menit`;
   return `${m} menit`;
 }
@@ -2209,7 +2223,7 @@ function formatCountdownShort(resetAt) {
   const m = Math.floor((ms % 3600000) / 60000);
   const lang = lidLang();
   if (lang === 'zh') return h >= 1 ? `${h}小时` : `${Math.max(1, m)}分钟`;
-  if (lang === 'en') return h >= 1 ? `${h} hr` : `${Math.max(1, m)} min`;
+  if (lang === 'en') return h >= 1 ? `${h}h` : `${Math.max(1, m)} min`;
   if (h >= 1) return `${h} jam`;
   return `${Math.max(1, m)} mnt`;
 }
@@ -6746,6 +6760,7 @@ async function _authOnSignIn(session, opts) {
 
   // Continue where the login gate interrupted: open the product they clicked.
   const hadPending = !!(state.pendingDeepdive || state.pendingCompare || state.pendingTracker || state.pendingAlat);
+  let openedTracker = false;
   if (state.pendingCompare) {
     const pending = state.pendingCompare;
     state.pendingCompare = null;
@@ -6765,6 +6780,7 @@ async function _authOnSignIn(session, opts) {
     const pt = state.pendingTracker;
     state.pendingTracker = null;
     saveLocalState();
+    openedTracker = true;
     void openTrackerView(null, pt);
   } else if (state.pendingKomunitas) {
     const pk = state.pendingKomunitas;
@@ -6890,6 +6906,7 @@ async function _authOnSignIn(session, opts) {
     });
   }
   consumeAdminDeepLink();
+  if (!openedTracker && state.view === 'tracker' && currentUser) void openTrackerView();
 }
 
 /** Re-run the landing finder search the user set up before signing in. */
@@ -17960,7 +17977,10 @@ function gptTrackerAdapter() {
     getTracking()          { return rpc('get_my_favorites'); },
     getFavorites()         { return rpc('get_my_favorites'); },
     getRollup(days, scope) { return rpc('get_tracker_rollup', { p_days: days, p_scope: scope || 'keyword' }); },
-    touchViewed()          { return rpc('touch_tracker_viewed'); },
+    touchViewed() {
+      if (!currentUser) return null;
+      return rpc('touch_tracker_viewed');
+    },
     async addProduct(p) {
       const d = await rpc('add_tracked_product', {
         p_item_id: p.item_id,
@@ -18825,7 +18845,28 @@ function ensureTracker() {
   return _trkLoadPromise;
 }
 
+function showTrackerSignIn() {
+  const root = document.getElementById('laris-tracker-root');
+  if (root) {
+    root.innerHTML =
+      '<div class="ltk-empty">' +
+      '<p>Masuk untuk melihat Favorit Aku.</p>' +
+      '<button type="button" class="ltk-btn ltk-btn--ghost" id="tracker-signin">Masuk</button>' +
+      '</div>';
+    root.querySelector('#tracker-signin')?.addEventListener('click', () => {
+      try { openAuthModal('login', 'gpt_gate_tracker'); } catch (_) {}
+    });
+  }
+  try { openAuthModal('login', 'gpt_gate_tracker'); } catch (_) {}
+}
+
 async function openTrackerView(seed, resumeDraft) {
+  if (!currentUser) {
+    setView('tracker');
+    try { void logUserEvent('tracker_tab', { tab: 'product', ui: 'gpt', signed_out: true }); } catch (_) {}
+    showTrackerSignIn();
+    return;
+  }
   if (!seed || (!seed.item_id && !seed.keyword)) {
     const nudged = consumePantauNudgeSeed();
     if (nudged) seed = nudged;
@@ -22821,7 +22862,7 @@ function buildProductSystemPrompt(p, question, peers) {
   const niche = p._niche || _dd?.niche;
   const rows = (peers || []).slice().sort((a, b) => (Number(b.total_sold) || 0) - (Number(a.total_sold) || 0));
   const top10 = rows.slice(0, 10).map((r, i) =>
-    `${i + 1}. ${(r.product_name || '').slice(0, 70)} — Rp ${Math.round(Number(r.price) || 0).toLocaleString(lidNumLocale())}, terjual ${(Number(r.total_sold) || 0).toLocaleString(lidNumLocale())}`
+    `${i + 1}. ${(r.product_name || '').slice(0, 70)} — Rp ${Math.round(Number(r.price) || 0).toLocaleString('id-ID')}, terjual ${(Number(r.total_sold) || 0).toLocaleString('id-ID')}`
   ).join('\n');
   const nameSample = rows.slice(0, 40).map((r, i) =>
     `${i + 1}. ${(r.product_name || '').slice(0, 80)}`
@@ -22835,7 +22876,7 @@ function buildProductSystemPrompt(p, question, peers) {
   // ddScore() the report uses, so the number it quotes matches the report.
   const skorStats = n ? ddStats(rows) : null;
   const scoreInfo = skorStats ? ddScore(p, skorStats, niche) : null;
-  const rp = (v) => `Rp ${Math.round(Number(v) || 0).toLocaleString(lidNumLocale())}`;
+  const rp = (v) => `Rp ${Math.round(Number(v) || 0).toLocaleString('id-ID')}`;
   const skorParts = (scoreInfo?.parts || []).map(p =>
     `- ${p.label}: ${fmtScorePts(p.points)}/${p.max}. ${p.why}`
   ).join('\n');
@@ -22964,7 +23005,7 @@ function _gptBuildSpecStats(rows, question) {
     return b.matched.length - a.matched.length;
   });
   const lines = groups.slice(0, 8).map(g =>
-    `${g.label}: ${g.pct}% listing (${g.matched.length}/${total}), median harga Rp ${Math.round(g.medPrice).toLocaleString(lidNumLocale())}, median terjual ${Math.round(g.medSold).toLocaleString(lidNumLocale())}`
+    `${g.label}: ${g.pct}% listing (${g.matched.length}/${total}), median harga Rp ${Math.round(g.medPrice).toLocaleString('id-ID')}, median terjual ${Math.round(g.medSold).toLocaleString('id-ID')}`
   );
   return 'STATISTIK SPESIFIKASI (dari nama produk):\n' + lines.join('\n');
 }
@@ -23011,7 +23052,7 @@ function _gptPocketStats(rows) {
     .map(([n, s]) => ({ n, ...s }))
     .sort((a, b) => b.listings - a.listings || b.sold - a.sold);
   const lines = ranked.map(r =>
-    `${r.n} kantong: ${r.listings} listing (total terjual ${r.sold.toLocaleString(lidNumLocale())})${r.topNames[0] ? ` — contoh: "${r.topNames[0]}"` : ''}`
+    `${r.n} kantong: ${r.listings} listing (total terjual ${r.sold.toLocaleString('id-ID')})${r.topNames[0] ? ` — contoh: "${r.topNames[0]}"` : ''}`
   );
   const mode = ranked[0];
   const topMentioned = top.filter(r => {
@@ -23279,7 +23320,7 @@ function extractFactsFromText(text) {
       if (/rb|ribu|k/.test(unit)) rp = num * 1e3;
       else if (/jt|juta/.test(unit)) rp = num * 1e6;
       else if (/m|miliar/.test(unit)) rp = num * 1e9;
-      if (rp >= 10000) out.push(['modal', 'Rp' + Math.round(rp).toLocaleString(lidNumLocale())]);
+      if (rp >= 10000) out.push(['modal', 'Rp' + Math.round(rp).toLocaleString('id-ID')]);
     }
   }
   const margin = t.match(/(?:margin|untung|profit)\s*(?:minimal|target|sekitar)?\s*(\d{1,3})\s*%/);
@@ -23734,7 +23775,7 @@ async function askProductAi(chat, product, text, opts = {}) {
 function buildCategoryEvalSystemPrompt(category, types, question) {
   const rows = (types || []).slice(0, 15);
   const stats = rows.map((t, i) => {
-    const omset = Math.round(Number(t.omset_top15) || 0).toLocaleString(lidNumLocale());
+    const omset = Math.round(Number(t.omset_top15) || 0).toLocaleString('id-ID');
     const trend = Number(t.trend_delta_30d) || 0;
     const skor = _skorOf(t);
     return `${i + 1}. ${t.keyword} — skor ${skor ?? '?'}/100, ${t.n_sellers ?? '?'} seller, omset top15/bln ~Rp${omset}, breakout_rate ${t.breakout_rate ?? '?'}%, tren 30hr ${trend >= 0 ? '+' : ''}${trend}%`;
@@ -23918,7 +23959,7 @@ function buildRencanaSystemPrompt(input) {
   const produk = String(input?.produk || '').trim();
   const kota = String(input?.kota || '').trim();
   const modal = Number(input?.modal) || 0;
-  const rp = (v) => `Rp ${Math.round(Number(v) || 0).toLocaleString(lidNumLocale())}`;
+  const rp = (v) => `Rp ${Math.round(Number(v) || 0).toLocaleString('id-ID')}`;
 
   const modalBlock = modal > 0
     ? `MODAL USER: ${rp(modal)} per unit (harga pokok, sudah dia sebut).
@@ -24014,7 +24055,7 @@ async function runRencanaJualan(input, opts = {}) {
   const system = buildRencanaSystemPrompt(input) + memoryPromptBlock();
   const ask = [`Saya mau mulai jual ${produk}.`,
     input?.kota ? `Saya di ${input.kota}.` : '',
-    Number(input?.modal) > 0 ? `Modal saya Rp ${Math.round(input.modal).toLocaleString(lidNumLocale())} per unit.` : '',
+    Number(input?.modal) > 0 ? `Modal saya Rp ${Math.round(input.modal).toLocaleString('id-ID')} per unit.` : '',
   ].filter(Boolean).join(' ');
 
   const reply = await streamAssistantReply(loading, system, [{ role: 'user', content: ask }], {
@@ -30313,6 +30354,13 @@ window.addEventListener('lid-lang', () => {
       if (chart) chart.update();
     });
   } catch (_) {}
+  // Prices and counts on Cari Produk are formatted when the rows are drawn,
+  // so redraw them from what is already loaded. No fetch, nothing logged.
+  try {
+    if (state.view === 'directory' && Array.isArray(state.dirPoolListings) && state.dirPoolListings.length) {
+      paintDirectoryTable({ remountPeta: false });
+    }
+  } catch (_) {}
 });
 
 async function boot() {
@@ -31027,7 +31075,7 @@ let _exportListeners = false;
 let _exportReqId = null;          // survives a reload mid-request, so a retry replays
 
 function exportBrandLine(extra) {
-  const when = new Date().toLocaleString(lidNumLocale(), {
+  const when = new Date().toLocaleString('id-ID', {
     timeZone: 'Asia/Jakarta', day: 'numeric', month: 'short', year: 'numeric',
     hour: '2-digit', minute: '2-digit',
   });

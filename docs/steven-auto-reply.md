@@ -32,7 +32,8 @@ DeepSeek is `deepseek-v4-pro` (same key as `analyze-feedback`). `analyze-feedbac
 - `stevenwilson614@gmail.com`
 - Superuser chip the client already routes: bingung/pusing, API, “kurang lengkap”
 - This `feedback.id` already has `auto_replied_at`
-- An open bot notice (`payload.source = steven_auto_reply`) unless this row is `page = steven_followup` (next turn replaces that notice)
+
+A still-open bot card does not skip the new message. The new reply dismisses that card and takes its place, including when the person writes again on the gpt feedback form instead of the follow-up card. If the model call fails, the function still sends the clarifying ask and stamps the row.
 
 ## Intents
 

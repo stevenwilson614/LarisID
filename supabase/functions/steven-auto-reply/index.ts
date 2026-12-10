@@ -418,17 +418,9 @@ async function processPayload(payload: Record<string, unknown>) {
     .limit(5)
   if (noteErr) throw new Error(noteErr.message)
   const openBot = (openNotes || []).filter((n) => n?.payload?.source === 'steven_auto_reply')
-  if (openBot.length && page !== 'steven_followup') {
-    const still = String(openBot[0]?.payload?.lead || '').trim()
-    await emailFounder(
-      row,
-      'open_card',
-      still
-        ? `No new reply. The open card still says: ${still}`
-        : 'No new reply. An earlier auto-reply card is still open.',
-    )
-    return { ok: true, skipped: 'open_bot_notice', id: row.id }
-  }
+  // A new message replaces the open card, whichever form it came from.
+  // Skipping page=gpt here dropped real answers that arrived while the card
+  // was still open (10 Nov "fashion dan beuty", 15 Nov "omset brand").
 
   await sleep(REPLY_DELAY_MS)
 
@@ -436,7 +428,24 @@ async function processPayload(payload: Record<string, unknown>) {
   const { data: fresh } = await supabase.from('feedback').select('auto_replied_at').eq('id', row.id).maybeSingle()
   if (fresh?.auto_replied_at) return { ok: true, skipped: 'already', id: row.id }
 
-  let draft = await classify(message, page)
+  let draft: Draft
+  try {
+    draft = await classify(message, page)
+  } catch (e) {
+    // A model failure used to leave the row with no notice and no stamp
+    // (25 Nov "ebook dan template"). A plain clarifying ask still closes the loop.
+    console.warn('steven-auto-reply classify:', e instanceof Error ? e.message : e)
+    draft = {
+      intent: 'unclear',
+      keywords: [],
+      needs_research: false,
+      queue_scrape: false,
+      staff_feature: false,
+      go: '',
+      cta: '',
+      lead: fallbackLead('unclear'),
+    }
+  }
   draft = forceUnclearIfVague(draft, message)
   if (draft.intent === 'skip') {
     // Still reply with a clarifying ask — silence feels broken.

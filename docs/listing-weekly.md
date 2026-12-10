@@ -108,10 +108,12 @@ listings push
   → revise_listing_weekly_measured(12)
   → refresh mv_listing_week_positions
   → refresh_breakout_matviews()   ← also rebuilds mv_listing_momentum from listings
-  → 18:00 UTC: rebuild /data/dir-home.json (scripts/schedule-dir-home-snapshot.sh)
+  → 21:00 UTC: rebuild /data/dir-home.json (scripts/schedule-dir-home-snapshot.sh)
   → next morning: scrape-digest cron (03:00 UTC / 10:00 WIB) emails Deep Dive users
     if listing_deltas has a new measured scrape day
 ```
+
+The Contabo clock for that chain is 19:00 UTC merge-ext-ingest, 19:05 merge-ext-detail, 19:15 refresh-breakout-matviews, 19:45 classify-market-index, 20:15 refresh-listing-weekly, 21:00 the dir-home file. That is 02:00–04:00 WIB. It used to run 23:00–01:00 WIB and lined up with the slowest page-load hour. `fulfill-scrape-requests` is 21:30 UTC and `prune-client-events` is 22:20 UTC, so neither starts inside a refresh. `tracker-change-notify` stays 02:30 UTC (09:30 WIB), after the chain has finished. `listing-delta-catchup` is still hourly at :15, so it starts in the same minute as the breakout refresh.
 
 SSH/psql only (`refresh_listing_weekly.sh`). If any of those steps is skipped
 the site goes stale — seen 2026-08-13, when Aug 10–13 listings had 0% omset

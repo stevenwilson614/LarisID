@@ -10,7 +10,7 @@ Cari Produk, Laris AI `cari_pasar`, and LOOKUP ask `resolve_market` instead of g
 | `strong` | Every product word is a whole word of the keyword. `boot` does not hit `booth`. | Same as a keyword hit. Two or more markets become a chooser. |
 | `brand` | A known brand, or a brand-first unknown token (`sorel boots`) | `listings_for_brand` puts titles that name the brand first. |
 | `brand_missing` | The brand has zero titles (Sorel) | The product-noun markets (`sepatu boots wanita`), and the lead says the brand is not in the data. |
-| `title` | The words appear together in listing titles, not as one keyword | Lead says the titles match. Omset on those rows is the market’s existing nowcast. |
+| `title` | Every product word appears in one sampled listing title | Same screen as a keyword hit. The sample is the first 400 trigram-index hits. Grouping the whole corpus on `ilike '%token%'` took 7–28s and then fell through to the old matcher. |
 | `nearby` | Only a related market, confidence capped at 0.4 | Lead says these are the nearest markets. Minta Produk opens. |
 | `fresh` | Scraped in the last 48 hours, not in `product_types_v` yet | Harga and terjual only. Omset is `—` (“butuh 2 pengukuran”). Badge “Baru diukur hari ini”. |
 | `none` | Nothing we can stand behind | Empty table, nearest markets as chooser cards, Minta Produk open. |
@@ -49,7 +49,7 @@ Cap: 60 successful express scrapes per rolling day, 3 new keyword requests per u
 
 `market_index.kind` is `product | brand | shop | modifier | unknown`. `parent_keyword` is the broader product market. `product_types_v` exposes both. Home (`listings_home`) and `ringkasan_kategori` keep `product` and `unknown` only, so an unclassified market does not disappear and a shop keyword does not win Terlaris.
 
-Nightly auto-classify (Contabo): after `refresh-breakout-matviews` (16:15 UTC), `classify-market-index` runs at 16:45 UTC and fills `kind` / `parent_keyword` with `source=ai` for unknown rows and brand/shop rows still missing a parent. `market_index_overrides` (`source=manual`, via `admin_set_market_index`) still wins on rebuild if you need a one-off lock.
+Nightly auto-classify (Contabo): after `refresh-breakout-matviews` (19:15 UTC), `classify-market-index` runs at 19:45 UTC and fills `kind` / `parent_keyword` with `source=ai` for unknown rows and brand/shop rows still missing a parent. `market_index_overrides` (`source=manual`, via `admin_set_market_index`) still wins on rebuild if you need a one-off lock.
 
 Shop rule: `* official` / `* official store` are shops. `* olshop` is a shop only when the keyword has ≤2 tokens (`kaka olshop`); longer product phrases (`plastik packing olshop`) stay `product`.
 
