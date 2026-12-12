@@ -90,33 +90,11 @@ serve(async (req) => {
       if (res.ok) sentN += 1
     }
   }
-  // The only stored admin number is not an Indonesian mobile, so the WhatsApp
-  // sender refuses it. Email still lands, which is what makes a silent scraper
-  // visible the same day.
-  let emailed = false
-  if (sentN === 0) {
-    const key = Deno.env.get('RESEND_API_KEY')
-    const from = Deno.env.get('RESEND_FROM_EMAIL')
-    if (key && from) {
-      const res = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          from,
-          to: ['stevenwilson614@gmail.com'],
-          subject: 'LarisID ops-watchdog',
-          text: alerts.join('\n'),
-        }),
-      })
-      emailed = res.ok
-    }
-  }
   return new Response(JSON.stringify({
     ok: true,
     alerts,
-    sent: sentN > 0 || emailed,
+    sent: sentN > 0,
     sent_n: sentN,
-    emailed,
     targets: targets.length,
     device_ready: deviceReady,
   }), { headers: { 'Content-Type': 'application/json' } })
