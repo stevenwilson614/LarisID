@@ -27982,11 +27982,14 @@ function admSellerStatus(u) {
 
 function renderAdminKpis(users) {
   const days = admLastDays(14);
-  const signupsTotal = (users || []).length;
   const signupDaily = days.map(d => (users || []).filter(u => u.created_at && admDayKey(u.created_at) === d).length);
 
   const s = _adminStats || {};
   const k = _adminKpis || {};
+  // users.length is however many directory rows came back. PostgREST cuts that
+  // list at 1,000, so the tile froze there. admin_stats().total_signups is a
+  // real COUNT and keeps climbing.
+  const signupsTotal = s.total_signups != null ? Number(s.total_signups) : (users || []).length;
   const viewsTotal = s.landing_views_total;
   const viewsDaily = admSeriesFromDaily(s.landing_views_daily, 'views', days);
 
@@ -29072,6 +29075,45 @@ async function renderAdminLang() {
   }
 }
 
+// PostgREST PGRST_DB_MAX_ROWS is 1,000. A single admin_user_directory() call
+// never returns the older accounts once signups pass that, and a count of the
+// payload stays stuck. GET + Range pages past the cap. Exact page length means
+// another page may exist; a short page is the end. A 416 on the next page
+// keeps what we already have.
+const ADM_DIR_PAGE = 1000;
+
+async function fetchAdminDirectory(wrap) {
+  const all = [];
+  const seen = new Set();
+  try {
+    for (let from = 0; from < 50000; from += ADM_DIR_PAGE) {
+      const res = await wrap(
+        _supabase.rpc('admin_user_directory', {}, { get: true }).range(from, from + ADM_DIR_PAGE - 1)
+      );
+      if (res.error) throw res.error;
+      const rows = Array.isArray(res.data) ? res.data : [];
+      let added = 0;
+      for (const row of rows) {
+        const id = row && row.user_id;
+        if (id && seen.has(id)) continue;
+        if (id) seen.add(id);
+        all.push(row);
+        added++;
+      }
+      if (rows.length < ADM_DIR_PAGE || added === 0) return all;
+    }
+    return all;
+  } catch (e) {
+    if (all.length) {
+      console.warn('admin directory page', e?.message || e);
+      return all;
+    }
+    const res = await wrap(_supabase.rpc('admin_user_directory'));
+    if (res.error) throw res.error;
+    return Array.isArray(res.data) ? res.data : [];
+  }
+}
+
 async function loadAdminDirectory() {
   adminBindUi();
   if (!isPlatformAdmin() || !_supabase) {
@@ -29084,9 +29126,7 @@ async function loadAdminDirectory() {
   // rpc() returns a thenable builder, not a Promise — wrap so .catch works.
   const wrap = (p) => Promise.resolve(p).catch(e => ({ data: null, error: e }));
   try {
-    const dirRes = await wrap(_supabase.rpc('admin_user_directory'));
-    if (dirRes.error) throw dirRes.error;
-    _adminUsers = Array.isArray(dirRes.data) ? dirRes.data : [];
+    _adminUsers = await fetchAdminDirectory(wrap);
     _adminUserPage = 1;
     void renderAdminMap();
     admFillCatFilter(_adminUsers);
