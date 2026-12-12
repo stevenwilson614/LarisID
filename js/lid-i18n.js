@@ -8,7 +8,7 @@
   var PENDING_SWITCH = '_lid_lang_pending_switch';
   var GEO_KEY = '_lid_geo';
   var GEO_TTL = 7 * 24 * 60 * 60 * 1000;
-  var VER = '20261210m';
+  var VER = '20261212a';
   var LANGS = { id: 1, en: 1, zh: 1 };
   var SHORT = { id: 'ID', en: 'EN', zh: '中文' };
   var NAMES = { id: 'Bahasa Indonesia', en: 'English', zh: '简体中文' };
