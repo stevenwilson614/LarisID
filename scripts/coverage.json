@@ -1,87 +1,87 @@
 {
-  "shops": 377928,
-  "products": 1753856,
+  "shops": 381715,
+  "products": 1779035,
   "sla_days": 7,
-  "snapshot": "2026-12-06",
-  "detail_ok": 5209,
-  "locations": 548,
-  "categories": 106,
-  "scraped_7d": 0,
-  "corpus_total": 7970,
+  "snapshot": "2026-12-14",
+  "detail_ok": 6202,
+  "locations": 557,
+  "categories": 109,
+  "scraped_7d": 3,
+  "corpus_total": 8350,
   "first_scrape": "2026-04-08",
-  "generated_at": "2026-12-07T12:43:14+00",
-  "last_row_day": "2026-12-06",
-  "listing_rows": 7557875,
+  "generated_at": "2026-12-14T18:35:10+00",
+  "last_row_day": "2026-12-14",
+  "listing_rows": 7604596,
   "per_category": [
     {
-      "shops": 34915,
+      "shops": 35117,
       "category": "Rumah",
-      "products": 98719
+      "products": 99379
     },
     {
-      "shops": 29723,
+      "shops": 29842,
       "category": "Dapur",
-      "products": 91284
+      "products": 91730
     },
     {
-      "shops": 29261,
+      "shops": 29592,
       "category": "Perlengkapan Usaha",
-      "products": 80307
+      "products": 81548
     },
     {
-      "shops": 27255,
+      "shops": 27343,
       "category": "Makanan & Minuman",
-      "products": 62367
+      "products": 62602
     },
     {
-      "shops": 23333,
+      "shops": 23549,
       "category": "Fashion",
-      "products": 56032
+      "products": 56782
     },
     {
       "shops": 19890,
       "category": "Pertanian",
-      "products": 48886
+      "products": 48915
     },
     {
-      "shops": 14708,
+      "shops": 15281,
       "category": "HP & Gadget",
-      "products": 44855
+      "products": 46414
     },
     {
-      "shops": 14708,
+      "shops": 14824,
       "category": "Perkakas",
-      "products": 43636
+      "products": 43807
     },
     {
-      "shops": 13579,
+      "shops": 13612,
       "category": "Ibu & Bayi",
-      "products": 36749
+      "products": 36817
     },
     {
-      "shops": 13832,
+      "shops": 13887,
       "category": "Olahraga",
-      "products": 36381
+      "products": 36530
     },
     {
-      "shops": 12313,
+      "shops": 12393,
       "category": "Elektronik Rumah Tangga",
-      "products": 34502
+      "products": 34639
     },
     {
-      "shops": 14721,
-      "category": "Elektronik",
-      "products": 34242
+      "shops": 13192,
+      "category": "Listrik & Elektrikal",
+      "products": 34532
     }
   ],
-  "corpus_active": 7947,
-  "keywords_seen": 8863,
-  "never_scraped": 758,
-  "snapshot_rows": 41807,
-  "oldest_age_days": 36.7,
+  "corpus_active": 8322,
+  "keywords_seen": 9365,
+  "never_scraped": 1131,
+  "snapshot_rows": 41425,
+  "oldest_age_days": 43.9,
   "snapshot_source": "rolling_7d",
-  "products_with_omset": 860674,
-  "days_to_full_coverage": null,
-  "products_with_history": 720461,
-  "products_with_measured": 687019
+  "products_with_omset": 860513,
+  "days_to_full_coverage": 19418,
+  "products_with_history": 726108,
+  "products_with_measured": 692591
 }
