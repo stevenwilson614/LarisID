@@ -27,7 +27,7 @@ One time:
 
 1. `agent login` on the laptop.
 2. Search Console read access for a service account on `larisid.com`; store the JSON key as GitHub secret `GSC_SERVICE_ACCOUNT_JSON`.
-3. Cloudflare analytics token and account id (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`).
+3. Cloudflare analytics token and account id (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`). The token already in GitHub can deploy, but it is not authorized for Web Analytics. Create a token with Account Analytics Read.
 4. OpenAI API key as `OPENAI_API_KEY` for the weekly citation stand-in.
 5. Confirm the G2 listing in the homepage `sameAs` is real. Create Capterra and SaaSHub listings only if they are real — never invent a `sameAs` URL.
 

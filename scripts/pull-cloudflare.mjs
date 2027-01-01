@@ -49,7 +49,11 @@ const res = await fetch('https://api.cloudflare.com/client/v4/graphql', {
 });
 const json = await res.json();
 if (!res.ok || json.errors) {
-  console.error('Cloudflare analytics failed', JSON.stringify(json.errors || json).slice(0, 500));
+  const msg = JSON.stringify(json.errors || json).slice(0, 500);
+  console.error('Cloudflare analytics failed', msg);
+  if (/not authorized|authz|permission/i.test(msg)) {
+    console.error('Need a Cloudflare token with Account Analytics Read on this account.');
+  }
   process.exit(1);
 }
 const groups = json?.data?.viewer?.accounts?.[0]?.rumPageloadEventsAdaptiveGroups || [];

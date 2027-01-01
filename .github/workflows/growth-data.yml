@@ -40,6 +40,7 @@ jobs:
 
       - name: Search Console
         id: gsc
+        continue-on-error: true
         env:
           SSH_KEY: ~/.ssh/contabo_key
           GSC_SERVICE_ACCOUNT_JSON: ${{ secrets.GSC_SERVICE_ACCOUNT_JSON }}
@@ -47,6 +48,7 @@ jobs:
 
       - name: Cloudflare page views
         id: cf
+        continue-on-error: true
         env:
           SSH_KEY: ~/.ssh/contabo_key
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -55,6 +57,7 @@ jobs:
 
       - name: ChatGPT citation check
         id: cite
+        continue-on-error: true
         env:
           SSH_KEY: ~/.ssh/contabo_key
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
