@@ -33,5 +33,6 @@ Use this before changing Beranda, onboarding, Cari Produk, Deep Dive, or Favorit
     - `birkenstok sandel`: corrected toward sandal, brand Birkenstock, Birkenstock titles before generic sandals.
     - `hijab` / `jilbab anak`: listings from the matching keyword, or a chooser when several markets share the phrase. Never a blank page, never unrelated listings. `masker n95` / `crocs classic` still never blank.
     - Filter rentang (harga / omset / tren) applied on one query must clear when the next search, category pick, or empty-bar reset loads a different product set. Re-submitting the same query may keep the cut.
+    - Open `/?q=tumbler&utm_source=riset`. A returning visitor lands on Cari Produk for `tumbler`. A first visit still sees `#view-sift` first. After **Seller baru**, Cari Produk opens on `tumbler`. After **Sudah punya toko**, the shop wizard stays up. The address bar no longer shows `q`.
 
 If a check mentions `laris-app.js`, `larisid_journey_v1`, or `lid_ddtrack_promo_v1` as a live modal, the doc is stale — update this file instead of the code.

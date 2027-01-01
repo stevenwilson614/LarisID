@@ -6,7 +6,7 @@ Read **[MISSION.md](../MISSION.md)** first. Do not reintroduce a blocking onboar
 
 **QA checklist:** [journey-funnel-test.md](./journey-funnel-test.md)
 
-**Cari Produk search:** [search-resolver.md](./search-resolver.md). A miss opens Minta Produk. It does not paint a confident grid of the wrong category.
+**Cari Produk search:** [search-resolver.md](./search-resolver.md). A miss opens Minta Produk. It does not paint a confident grid of the wrong category. A `/riset/` visit that lands on `/?q=<keyword>&utm_source=riset` runs the same Cari Produk search after the first-visit doors; it does not skip `#view-sift`. After **Seller baru**, that keyword search opens Cari Produk. After **Sudah punya toko**, the shop wizard stays in front and the keyword waits.
 
 **Laris AI replies:** [ask-laris.md](./ask-laris.md) — lookup / weekly / filter / refer / promo / judgment. Do not send every typed prompt through visible thinking.
 

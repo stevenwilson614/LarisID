@@ -59,6 +59,7 @@ One estimator (`product_velocity` / `velocity_at`): cards show `price * v_hat * 
 Before changing titles, competitor comparisons, pricing copy on the public site, or `llms.txt`, read **[docs/seo.md](./docs/seo.md)**.
 
 - Static crawlable pages live at `perbandingan/`, `harga/`, `tentang/`, `cara-kerja/` (not inside the SPA).
+- Weekly traffic loop (heartbeats, digest, `/riset/` gate, crawler log): **[docs/growth-loop.md](./docs/growth-loop.md)**.
 - Competitor names (Datapinter, Tokpee, Shoptik) and prices must stay **factual** per `docs/pricing-research.md`; update `llms.txt` and `sitemap.xml` when facts change.
 - New top-level static dirs must be added to `scripts/assemble-site.sh` (and redeployed with `bash scripts/deploy-static.sh`).
 

@@ -13,6 +13,10 @@ notify() {
   /usr/bin/osascript -e "display notification \"$1\" with title \"LarisID SEO weekly\"" >/dev/null 2>&1 || true
 }
 
+heartbeat() {
+  bash "$ROOT/scripts/growth-heartbeat.sh" seo-weekly-agent "$1" "$2" || true
+}
+
 find_agent() {
   local c
   for c in \
@@ -31,6 +35,7 @@ cd "$ROOT"
 if [[ ! -f "$PROMPT_FILE" ]]; then
   echo "missing $PROMPT_FILE" | tee -a "$LOG"
   notify "Weekly SEO prompt file is missing."
+  heartbeat false "prompt file missing"
   exit 1
 fi
 
@@ -46,6 +51,7 @@ AGENT="$(find_agent || true)"
 if [[ -z "$AGENT" ]]; then
   echo "cursor agent CLI not found" | tee -a "$LOG"
   notify "Install the Cursor agent CLI, then re-run the weekly SEO job."
+  heartbeat false "agent CLI not found"
   if [[ -x "$CURSOR_BIN" ]]; then
     "$CURSOR_BIN" -r "$ROOT" -g "$PROMPT_FILE"
   fi
@@ -53,12 +59,13 @@ if [[ -z "$AGENT" ]]; then
 fi
 
 if "$AGENT" status 2>/dev/null | grep -qi 'not logged in' && [[ -z "${CURSOR_API_KEY:-}" ]]; then
-  echo "agent is not logged in; opening the prompt in Cursor instead" | tee -a "$LOG"
-  notify "Log in once with: agent login. Opening the weekly SEO prompt in Cursor."
+  echo "agent is not logged in" | tee -a "$LOG"
+  notify "Log in once with: agent login. The weekly SEO agent did not run."
+  heartbeat false "Authentication required"
   if [[ -x "$CURSOR_BIN" ]]; then
     "$CURSOR_BIN" -r "$ROOT" -g "$PROMPT_FILE"
   fi
-  exit 0
+  exit 1
 fi
 
 {
@@ -70,7 +77,7 @@ fi
 notify "Weekly SEO agent starting on this laptop."
 
 # Keep the Mac awake for the run. --print is unattended; --trust skips the workspace prompt;
-# --force lets the agent merge/review without a TTY. Still local — no cloud VM.
+# --force lets the agent open a pull request without a TTY. Still local — no cloud VM.
 set +e
 /usr/bin/caffeinate -i "$AGENT" \
   --print \
@@ -85,7 +92,9 @@ set -e
 
 if [[ "$status" -eq 0 ]]; then
   notify "Weekly SEO agent finished. See logs/seo-weekly-$(date +%Y-%m-%d).log"
+  heartbeat true "finished"
 else
   notify "Weekly SEO agent failed (exit $status). See logs/seo-weekly-$(date +%Y-%m-%d).log"
+  heartbeat false "exit $status"
 fi
 exit "$status"

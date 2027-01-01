@@ -1,0 +1,73 @@
+# Monday data pulls: Search Console, Cloudflare page views, ChatGPT citation
+# stand-in. Runs before the SEO refresh. Missing secrets skip that pull and
+# still write a heartbeat so the digest can say what is waiting.
+#
+# Secrets (add when the human setup is done):
+#   CONTABO_SSH_KEY (already present)
+#   GSC_SERVICE_ACCOUNT_JSON
+#   CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID (already present)
+#   OPENAI_API_KEY
+
+name: Growth data pulls
+
+on:
+  schedule:
+    # Mondays 02:00 UTC (09:00 WIB) — before the 03:00 UTC refresh.
+    - cron: '0 2 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: growth-data
+  cancel-in-progress: false
+
+jobs:
+  pull:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Set up SSH to Contabo
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.CONTABO_SSH_KEY }}" > ~/.ssh/contabo_key
+          chmod 600 ~/.ssh/contabo_key
+
+      - name: Search Console
+        id: gsc
+        env:
+          SSH_KEY: ~/.ssh/contabo_key
+          GSC_SERVICE_ACCOUNT_JSON: ${{ secrets.GSC_SERVICE_ACCOUNT_JSON }}
+        run: node scripts/pull-gsc.mjs
+
+      - name: Cloudflare page views
+        id: cf
+        env:
+          SSH_KEY: ~/.ssh/contabo_key
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/pull-cloudflare.mjs
+
+      - name: ChatGPT citation check
+        id: cite
+        env:
+          SSH_KEY: ~/.ssh/contabo_key
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: node scripts/pull-citations.mjs
+
+      - name: Heartbeat
+        if: always()
+        env:
+          SSH_KEY: ~/.ssh/contabo_key
+        run: |
+          set -euo pipefail
+          if [[ "${{ steps.gsc.outcome }}" == "failure" || "${{ steps.cf.outcome }}" == "failure" || "${{ steps.cite.outcome }}" == "failure" ]]; then
+            bash scripts/growth-heartbeat.sh growth-data false "gsc=${{ steps.gsc.outcome }} cf=${{ steps.cf.outcome }} cite=${{ steps.cite.outcome }}"
+            exit 1
+          fi
+          bash scripts/growth-heartbeat.sh growth-data true "gsc=${{ steps.gsc.outcome }} cf=${{ steps.cf.outcome }} cite=${{ steps.cite.outcome }}"

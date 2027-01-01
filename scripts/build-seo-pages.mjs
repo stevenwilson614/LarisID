@@ -379,7 +379,7 @@ ${regionRows}
     </ul>
 
     <div class="cta-row">
-      <a class="btn-primary" href="/">Riset ${esc(k)} gratis di LarisID</a>
+      <a class="btn-primary" href="/?q=${encodeURIComponent(k)}&amp;utm_source=riset&amp;utm_campaign=${encodeURIComponent(slug)}">Riset ${esc(k)} gratis di LarisID</a>
       <a class="btn-secondary" href="/cara-kerja/">Cara kerja &amp; data</a>
       <a class="btn-secondary" href="/riset/">Keyword lain</a>
     </div>
@@ -494,7 +494,7 @@ ${JSON.stringify(ld, null, 2)}
 ${sections}
 
   <div class="cta-row">
-    <a class="btn-primary" href="/">Mulai riset gratis di LarisID</a>
+    <a class="btn-primary" href="/?utm_source=riset&amp;utm_campaign=hub">Mulai riset gratis di LarisID</a>
     <a class="btn-secondary" href="/cara-kerja/">Cara kerja &amp; data</a>
   </div>
 </main>
@@ -618,7 +618,37 @@ async function main() {
 
   fs.writeFileSync(path.join(OUT_DIR, 'index.html'), hubHtml(built));
   fs.writeFileSync(path.join(ROOT, 'sitemap.xml'), buildSitemap(built));
+  syncLlmsPageCounts(built.length);
   console.log(`\nDone: ${built.length} pages + hub + sitemap (${built.length + 7} URLs).`);
+}
+
+function syncLlmsPageCounts(n) {
+  const id = n.toLocaleString('id-ID');
+  const en = n.toLocaleString('en-US');
+  const month = new Date().toLocaleString('id-ID', { month: 'long', year: 'numeric' });
+  const monthEn = new Date().toLocaleString('en-US', { month: 'long', year: 'numeric' });
+  const llmsPath = path.join(ROOT, 'llms.txt');
+  const fullPath = path.join(ROOT, 'llms-full.txt');
+  let llms = fs.readFileSync(llmsPath, 'utf8');
+  let full = fs.readFileSync(fullPath, 'utf8');
+  llms = llms
+    .replace(/\d{1,3}(?:\.\d{3})+ halaman riset pasar/g, `${id} halaman riset pasar`)
+    .replace(/\*\*\d{1,3}(?:\.\d{3})+ halaman riset pasar\*\* \(per [^)]+\)/g, `**${id} halaman riset pasar** (per ${month})`)
+    .replace(/Indeks riset pasar Shopee \(\d{1,3}(?:\.\d{3})+ keyword\)/g, `Indeks riset pasar Shopee (${id} keyword)`);
+  full = full
+    .replace(/\d{1,3}(?:,\d{3})+ keyword market-research pages/g, `${en} keyword market-research pages`)
+    .replace(/Programmatic market research \(\d{1,3}(?:,\d{3})+ keyword pages\)/g, `Programmatic market research (${en} keyword pages)`)
+    .replace(/LarisID publishes \d{1,3}(?:,\d{3})+ market-overview pages \([^)]+\)/g, `LarisID publishes ${en} market-overview pages (${monthEn})`);
+  fs.writeFileSync(llmsPath, llms);
+  fs.writeFileSync(fullPath, full);
+  const hargaPath = path.join(ROOT, 'harga', 'index.html');
+  if (fs.existsSync(hargaPath)) {
+    const harga = fs.readFileSync(hargaPath, 'utf8').replace(
+      /(<div class="stat-num">)\d{1,3}(?:\.\d{3})+(<\/div><div class="stat-label">Halaman riset pasar publik<\/div>)/,
+      `$1${id}$2`,
+    );
+    fs.writeFileSync(hargaPath, harga);
+  }
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });

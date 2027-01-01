@@ -1,16 +1,11 @@
-# Weekly SEO refresh: pull fresh corpus stats, publish the next batch of /riset/
-# pages, rebuild /data/, and open a PR.
+# Weekly SEO refresh: pull fresh corpus stats, refresh /data/ and /tren/,
+# and publish the next /riset/ batch only when the database gate says it earned it.
 #
-# Opens a PR rather than pushing to main on purpose. Everything this job touches is
-# a public claim about our data, so a human merge gate stays in the loop. Merging
-# triggers deploy-pages.yml, which ships to Contabo + Cloudflare and pings IndexNow.
+# When every machine check passes, this workflow merges its own pull request.
+# New public claims (comparison pages, homepage copy) stay on a separate
+# human-approved pull request from the Monday agent.
 #
-# Batching is deliberate: ~3,600 keywords qualify for a /riset/ page beyond the ones
-# already published, and shipping them in one push is a programmatic-SEO spam signal.
-# BATCH_LIMIT per week lets indexation keep up.
-#
-# Secrets used: CONTABO_SSH_KEY (already present for deploy-pages.yml). No new
-# credential is needed — the stats come over ssh+psql, not PostgREST.
+# Secrets used: CONTABO_SSH_KEY (already present for deploy-pages.yml).
 
 name: Weekly SEO refresh
 
@@ -26,6 +21,11 @@ on:
         default: '500'
       skip_riset:
         description: 'Only refresh /data/, publish no new /riset/ pages'
+        type: boolean
+        required: false
+        default: false
+      force_riset:
+        description: 'Publish a /riset/ batch even if the earn-its-place gate is closed'
         type: boolean
         required: false
         default: false
@@ -58,6 +58,11 @@ jobs:
           echo "${{ secrets.CONTABO_SSH_KEY }}" > ~/.ssh/contabo_key
           chmod 600 ~/.ssh/contabo_key
 
+      - name: Heartbeat start
+        env:
+          SSH_KEY: ~/.ssh/contabo_key
+        run: bash scripts/growth-heartbeat.sh seo-refresh false "started ${GITHUB_RUN_ID}"
+
       - name: Pull coverage stats
         env:
           SSH_KEY: ~/.ssh/contabo_key
@@ -68,8 +73,29 @@ jobs:
           SSH_KEY: ~/.ssh/contabo_key
         run: node scripts/fetch-weekly-brief.mjs
 
+      - name: Decide /riset/ batch
+        id: gate
+        env:
+          SSH_KEY: ~/.ssh/contabo_key
+        run: |
+          set -euo pipefail
+          GATE=$(printf '%s\n' "select public.growth_riset_gate();" | bash scripts/growth-psql.sh | tr -d '\r')
+          echo "gate=$GATE"
+          PUBLISH=$(node -e "const g=JSON.parse(process.argv[1]); process.stdout.write(g.publish?'true':'false')" "$GATE")
+          SKIP_INPUT="${{ github.event.inputs.skip_riset }}"
+          FORCE="${{ github.event.inputs.force_riset }}"
+          if [[ "$SKIP_INPUT" == "true" ]]; then
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "Skipping /riset/ because skip_riset was set."
+          elif [[ "$FORCE" == "true" ]]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+            echo "Publishing /riset/ because force_riset was set."
+          else
+            echo "publish=$PUBLISH" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Publish next /riset/ batch
-        if: ${{ github.event.inputs.skip_riset != 'true' }}
+        if: ${{ steps.gate.outputs.publish == 'true' }}
         env:
           SSH_KEY: ~/.ssh/contabo_key
         run: node scripts/fetch-riset-batch.mjs --limit "$BATCH_LIMIT"
@@ -81,19 +107,19 @@ jobs:
           node scripts/build-seo-pages.mjs
 
       - name: Static checks
-        # Includes the fail-closed staleness guard: a stalled scrape blocks the PR
-        # instead of publishing a fresh dateModified over old numbers.
         env:
           SEO_FRESHNESS_REQUIRED: '1'
         run: bash scripts/ci-static-checks.sh
 
-      - name: Open PR
+      - name: Open and merge PR
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SSH_KEY: ~/.ssh/contabo_key
         run: |
           set -euo pipefail
           if [[ -z "$(git status --porcelain)" ]]; then
             echo "No changes to publish."
+            bash scripts/growth-heartbeat.sh seo-refresh true "no changes"
             exit 0
           fi
           SNAPSHOT=$(node -e "console.log(require('./scripts/coverage.json').snapshot)")
@@ -103,18 +129,12 @@ jobs:
           git config user.name  'github-actions[bot]'
           git config user.email 'github-actions[bot]@users.noreply.github.com'
           git checkout -b "$BRANCH"
-          # Explicit paths — never `git add -A`, so an unrelated stray file in the
-          # runner's tree can't ride along into a published commit.
           git add scripts/coverage.json scripts/seo-keywords.json scripts/seo-detail.json \
                   scripts/weekly-brief.json scripts/tren-manifest.json \
-                  data riset tren sitemap.xml index.html
+                  data riset tren sitemap.xml index.html llms.txt llms-full.txt
           git commit -m "SEO refresh ${SNAPSHOT}: coverage + ${PAGES} riset pages"
           git push origin "$BRANCH"
 
-          # YAML strips this block's base indentation, so bash sees these lines flush
-          # left — the heredoc terminator resolves and the body carries no leading
-          # spaces. Keep every line at this exact indent; deepening one would leave it
-          # indented in the PR body, which markdown renders as a code block.
           BODY=$(cat <<EOF
           Automated weekly refresh.
 
@@ -122,14 +142,34 @@ jobs:
           - /riset/ pages after this batch: **${PAGES}**
           - Landing stat tiles re-sourced from \`scripts/coverage.json\`
           - /tren/ brief written only when the coverage snapshot date moved
+          - /riset/ batch gate: \`${{ steps.gate.outputs.publish }}\`
 
-          Static checks passed, including the fail-closed staleness guard.
+          Static checks passed, including the fail-closed staleness guard,
+          batch-size, estimate labels, and llms.txt page count.
+          This workflow merges the pull request when those checks pass.
           Merging deploys via \`deploy-pages.yml\`.
-
-          🤖 Generated with [Claude Code](https://claude.com/claude-code)
           EOF
           )
-          gh pr create \
+          URL=$(gh pr create \
             --title "SEO refresh ${SNAPSHOT}" \
             --body "$BODY" \
-            --base main --head "$BRANCH"
+            --base main --head "$BRANCH")
+          echo "$URL"
+          if gh pr merge "$URL" --squash --delete-branch; then
+            bash scripts/growth-heartbeat.sh seo-refresh true "merged ${SNAPSHOT} pages=${PAGES}"
+            # Older refresh PRs sat open while the Monday agent was logged out.
+            gh pr list --state open --json number,title --jq '.[] | select(.title | startswith("SEO refresh")) | .number' \
+              | while read -r n; do
+                  gh pr close "$n" --comment "Superseded by the refresh that just merged."
+                done
+          else
+            bash scripts/growth-heartbeat.sh seo-refresh false "merge failed ${URL}"
+            echo "Merge failed; leaving the pull request open."
+            exit 1
+          fi
+
+      - name: Heartbeat failure
+        if: failure()
+        env:
+          SSH_KEY: ~/.ssh/contabo_key
+        run: bash scripts/growth-heartbeat.sh seo-refresh false "workflow failed ${GITHUB_RUN_ID}"

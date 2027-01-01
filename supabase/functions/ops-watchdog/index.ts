@@ -3,6 +3,12 @@ import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { jwtRole } from '../_shared/auth.ts'
 
+function nBurst(row: unknown): number {
+  if (!row || typeof row !== 'object') return 0
+  const n = Number((row as { bursts_excluded?: unknown }).bursts_excluded)
+  return Number.isFinite(n) ? n : 0
+}
+
 function waTarget(phone: string): string | null {
   let d = String(phone || '').replace(/[^0-9]/g, '')
   if (!d) return null
@@ -54,6 +60,38 @@ serve(async (req) => {
   const { count: aiCount } = await db.from('ai_usage').select('id', { count: 'exact', head: true }).gte('created_at', new Date(Date.now() - 864e5).toISOString())
   const aiThreshold = Number(Deno.env.get('AI_USAGE_ALERT_N') || 400)
   if ((aiCount || 0) > aiThreshold) alerts.push(`ai_usage last 24h = ${aiCount} (threshold ${aiThreshold})`)
+
+  const growthAlerts: string[] = []
+  const { data: missed, error: missedErr } = await db.rpc('growth_missed_jobs')
+  if (missedErr) {
+    growthAlerts.push(`growth_missed_jobs unreadable: ${missedErr.message}`)
+  } else if (Array.isArray(missed)) {
+    for (const row of missed) {
+      growthAlerts.push(`job missed: ${row.job_name} (last ok ${row.last_ok || 'never'})`)
+    }
+  }
+  const { data: drop } = await db.rpc('growth_chatgpt_drop')
+  if (drop?.dropped) {
+    growthAlerts.push(`ChatGPT visitors dropped: ${drop.this_week} this week vs ${drop.last_week} last week`)
+  }
+  const { data: losses } = await db.rpc('growth_citation_losses')
+  if (Array.isArray(losses) && losses.length) {
+    growthAlerts.push(`citation lost: ${losses.map((r: { question?: string }) => r.question).join('; ')}`)
+  }
+  const dayAgo = new Date(Date.now() - 864e5).toISOString()
+  const { data: burstRows } = await db.rpc('growth_scoreboard_window', {
+    p_from: dayAgo,
+    p_to: new Date().toISOString(),
+  })
+  if (nBurst(burstRows) >= 20) {
+    growthAlerts.push(`automated burst: ${nBurst(burstRows)} silent visitors excluded in the last 24h`)
+  }
+
+  for (const msg of growthAlerts) {
+    const key = msg.slice(0, 120)
+    const { data: claimed } = await db.rpc('growth_claim_alert', { p_key: key, p_message: msg, p_hours: 20 })
+    if (claimed) alerts.push(msg)
+  }
 
   if (!alerts.length) {
     return new Response(JSON.stringify({ ok: true, alerts: [] }), { headers: { 'Content-Type': 'application/json' } })

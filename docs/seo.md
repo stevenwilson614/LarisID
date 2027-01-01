@@ -1,6 +1,6 @@
 # SEO & GEO (AI discoverability) — LarisID
 
-*Context for humans and AI assistants working in this repo. Last updated: 2 Nov 2026.*
+*Context for humans and AI assistants working in this repo. Last updated: 1 Jan 2027.*
 
 ## Goal
 
@@ -41,7 +41,7 @@ Deploy: `bash scripts/deploy-static.sh` (or CI `.github/workflows/deploy-pages.y
 - **H1 (landing):** “Cari produk. Analisis data. Jual lebih cerdas.” (brand voice; primary keywords live in `<title>` + static hubs `/riset/`, `/perbandingan/`)
 - **Title honesty:** lead with Shopee listing research; mention other marketplaces only for commission calc / sell-side — never imply Tokopedia/TikTok listing scrape
 - **JSON-LD:** `@graph` with `WebSite`, `SoftwareApplication`, `Organization`, `FAQPage`
-- **Removed:** `SearchAction` (no on-site `?q=` search — was invalid schema)
+- **Removed:** `SearchAction` (the homepage schema does not advertise a search URL template). `/riset/` buttons may open `/?q=<keyword>&utm_source=riset`; the app runs that search after the first-visit doors.
 - **Link:** `<link rel="alternate" href="https://larisid.com/llms.txt">`
 
 Landing FAQ + JSON-LD include competitor questions. Footer/nav link to static SEO pages.
@@ -191,10 +191,9 @@ Internal links: nav + footer on every static page and the landing point to `/ris
 **The old `scripts/fetch-seo-raw.sh` is dead** — `build-seo-pages.mjs` reads the committed JSON, so
 nothing consumes `scripts/_seo_raw/`. `refresh-seo.sh` still calls it; that call does nothing.
 
-**Batch, do not dump.** As of 13 Oct 2026 batch: **2,248 published**, ~2,614 qualifying still unpublished
-(~4,857 qualify). Publishing the remainder in one push is a programmatic-SEO spam signal —
-ship ~400–600/week and watch indexation. `seo-keywords.json` is **append-only** (array index = page
-order); `ci-static-checks.sh` enforces that against `HEAD` and will fail the build on a reorder.
+**Batch, do not dump.** As of 1 Jan 2027: **3,248 published**. Publishing the remainder in one push is a programmatic-SEO spam signal —
+ship ~400–600/week and watch indexation. New batches stay paused until `/riset/` earns Google clicks and app arrivals; see [growth-loop.md](./growth-loop.md). `seo-keywords.json` is **append-only** (array index = page
+order); `ci-static-checks.sh` enforces that against `HEAD` and will fail the build on a reorder. Unknown `/riset/` addresses return HTTP 404.
 
 **Fail-closed freshness.** `ci-static-checks.sh` refuses to publish when the coverage snapshot is more
 than 10 days old, so a stalled scrape blocks the PR instead of shipping a fresh `dateModified` over
@@ -293,7 +292,8 @@ These move the needle most for AI recommendations but can't be done from the rep
    official website, Indonesia, Indonesian language, LinkedIn company ID, described-at Product Hunt / G2 / CWS.
    Linked from `Organization.sameAs`.
 3. **List on G2 / Capterra / SaaSHub** — these are AI's go-to sources for "best [tool]" answers.
-   No LarisID listings found as of 13 Oct 2026.
+   G2 listing confirmed 1 Jan 2027: https://www.g2.com/products/larisid (claimed, 0 reviews).
+   Capterra and SaaSHub still need a person to create the listing. Never invent a `sameAs` URL.
 4. **Digital PR / data study** — publish "Laporan Tren Produk Shopee 2026" from scraper data; it's
    the most back-linkable, most-cited asset type and nobody else has the data.
 5. **Sitemap ingest:** Google deprecated `/ping?sitemap=`; use Search Console UI. Bing/IndexNow:
@@ -343,7 +343,8 @@ in `build-seo-pages.mjs` writing `riset/<slug>/og.png`, then point `og:image` at
 - `docs/score-review.md` — Viability Score methodology notes
 - `docs/landing-analytics.md` — Clarity event spec
 - `docs/ai-chat-decision.md` — no standalone chatbot; product-scoped AI only
-- `scripts/weekly-seo-agent.prompt.md` — laptop Monday review/merge prompt (local CLI)
+- `docs/growth-loop.md` — weekly scoreboard, digest, data pulls, crawler log
+- `scripts/weekly-seo-agent.prompt.md` — laptop Monday drafting prompt (local CLI; does not merge new claims)
 
 ## Post-deploy checklist
 

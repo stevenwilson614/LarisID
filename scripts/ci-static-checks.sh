@@ -206,6 +206,61 @@ for s in "paket Free" "Laris Pro" "Laris Business" "gratis selama Beta"; do
   fi
 done
 
+echo "== llms.txt riset page count matches seo-keywords.json =="
+node -e '
+const fs = require("fs");
+const n = JSON.parse(fs.readFileSync("scripts/seo-keywords.json", "utf8")).keywords.length;
+const id = n.toLocaleString("id-ID");
+const en = n.toLocaleString("en-US");
+const llms = fs.readFileSync("llms.txt", "utf8");
+const full = fs.readFileSync("llms-full.txt", "utf8");
+let bad = 0;
+if (!llms.includes(id + " halaman riset") && !llms.includes(id + " keyword")) {
+  console.error(`FAIL: llms.txt does not state the live riset count ${id}`);
+  bad = 1;
+}
+if (!full.includes(en + " keyword")) {
+  console.error(`FAIL: llms-full.txt does not state the live riset count ${en}`);
+  bad = 1;
+}
+if (/\b2[.,]248\b/.test(llms) || /\b2[.,]248\b/.test(full)) {
+  console.error("FAIL: llms files still say 2,248 riset pages");
+  bad = 1;
+}
+if (!bad) console.log(`ok llms riset count ${n}`);
+process.exit(bad);
+' || fail=1
+
+echo "== weekly refresh batch size =="
+if [[ "${SEO_FRESHNESS_REQUIRED:-}" == "1" ]] && git rev-parse --verify HEAD >/dev/null 2>&1 && git cat-file -e HEAD:scripts/seo-keywords.json 2>/dev/null; then
+  node -e '
+const fs = require("fs");
+const { execSync } = require("child_process");
+const head = JSON.parse(execSync("git show HEAD:scripts/seo-keywords.json", { encoding: "utf8" })).keywords.length;
+const cur = JSON.parse(fs.readFileSync("scripts/seo-keywords.json", "utf8")).keywords.length;
+const added = cur - head;
+if (added !== 0 && (added < 400 || added > 600)) {
+  console.error(`FAIL: riset batch added ${added} pages (allowed 0 or 400-600)`);
+  process.exit(1);
+}
+console.log(`ok riset batch +${added}`);
+' || fail=1
+fi
+
+echo "== /riset/ pages label estimates =="
+if [[ -d riset ]]; then
+  sample=$(find riset -mindepth 2 -name index.html | awk 'NR<=3 { print }')
+  if [[ -n "$sample" ]]; then
+    while IFS= read -r f; do
+      [[ -z "$f" ]] && continue
+      if ! grep -qi 'estimasi' "$f"; then
+        echo "FAIL: $f prints figures without an estimate label"
+        fail=1
+      fi
+    done <<< "$sample"
+  fi
+fi
+
 echo "== /data/ labels estimates =="
 if [[ -f data/index.html ]]; then
   if ! grep -qi 'estimasi' data/index.html; then

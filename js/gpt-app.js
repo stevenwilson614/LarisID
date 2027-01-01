@@ -30476,6 +30476,7 @@ async function boot() {
   consumeKomunitasDeepLink();
   consumeProfilPreview();
   consumeProductDeepLink();
+  consumeKeywordDeepLink();
   _exportWireDelegation();
   bindKwReqDelegation();
   if (currentUser && state.pendingKomunitas) {
@@ -30555,6 +30556,16 @@ async function boot() {
       preview === 'empty' ? 'preview-kosong' : (preview === 'public' ? 'preview-publik' : 'preview-isi'),
       { preview }
     );
+  }
+  maybeRunPendingKeywordSearch();
+  if (sessionStorage.getItem('_lid_pending_q')) {
+    const started = Date.now();
+    const timer = setInterval(() => {
+      maybeRunPendingKeywordSearch();
+      if (!sessionStorage.getItem('_lid_pending_q') || Date.now() - started > 10 * 60 * 1000) {
+        clearInterval(timer);
+      }
+    }, 800);
   }
 }
 
@@ -32182,6 +32193,39 @@ function consumeProductDeepLink() {
     })();
     return true;
   } catch (_) { return false; }
+}
+
+/* /riset/<slug>/ CTA: /?q=<keyword>&utm_source=riset. Page-view logging already
+   recorded utm_source. First-visit doors stay up; the search runs after the
+   door (or immediately for a returning visitor). Product deep links win. */
+function consumeKeywordDeepLink() {
+  try {
+    const params = new URLSearchParams(location.search);
+    if (params.get('item') && params.get('shop')) return false;
+    if (params.get('asin')) return false;
+    const q = String(params.get('q') || '').trim().slice(0, 120);
+    if (!q) return false;
+    sessionStorage.setItem('_lid_pending_q', q);
+    params.delete('q');
+    const qs = params.toString();
+    history.replaceState({}, '', location.pathname + (qs ? `?${qs}` : '') + location.hash);
+    return true;
+  } catch (_) { return false; }
+}
+
+function maybeRunPendingKeywordSearch() {
+  try {
+    const q = String(sessionStorage.getItem('_lid_pending_q') || '').trim();
+    if (!q) return;
+    if (document.body.classList.contains('view-sift')) return;
+    // Keep the shop-owner wizard intact. The Seller baru finder may yield to
+    // the keyword the /riset/ button promised.
+    if (document.body.classList.contains('view-audit')) return;
+    if (document.querySelector('#alat-shop-q, .alat-progress, .myt-store')) return;
+    sessionStorage.removeItem('_lid_pending_q');
+    void runResultsBarSearch(q);
+    void logUserEvent('search_query', { ui: 'gpt', how: 'riset_deeplink', query: q });
+  } catch (_) {}
 }
 
 boot();
