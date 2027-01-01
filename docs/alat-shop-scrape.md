@@ -75,3 +75,64 @@ Apply SQL on Contabo (never cloud push):
 ```bash
 bash scripts/apply-selfhost.sh supabase/migrations/20260918120000_ext_shop_scrape_jobs.sql
 ```
+
+## Verify jobs
+
+`ext_shop_scrape_jobs.kind` is `catalog` (everything above) or `verify`
+(Verifikasi toko in My Toko, see [`mytoko-bench.md`](./mytoko-bench.md#verifikasi-toko)).
+A verify job asks one question: does the public description of shop X contain
+the code we gave user Y?
+
+Migration: `supabase/migrations/20261231120000_shop_verification.sql`.
+Rollback: `supabase/rollbacks/20261231120000_shop_verification_rollback.sql`.
+**Not applied yet.** It goes on the database only in test stage 3, after approval.
+
+| Piece | Who can call | What it does |
+|-------|--------------|--------------|
+| `user_shop_verifications` | owner reads own rows | one row per `(user_id, shop_id)`: code, expiry, `verified_at`, last result |
+| `shop_verify_start()` | signed-in user | code for the shop in `user_store_profiles` (7 days, max 20 shops per user) |
+| `shop_verify_check()` | signed-in user | queues one verify job. One open job at a time, 10 per user per day, refuses when 30 are open |
+| `shop_verify_status()` | signed-in user | code, open job, last result, checks left |
+| `shop_verify_public(p_user_id)` | anyone | the user's already-public Shopee links whose shop is verified |
+| `claim_shop_verify_jobs(p_host, p_limit)` | service role | worker claim. Returns the shop id, never the code |
+| `complete_shop_verify(p_job_id, p_host, p_ok, p_description, p_error, p_username, p_store_name)` | service role | matches the code in SQL and answers `verified`, `code_not_found`, `blocked`, `read_failed`, `shop_mismatch`, or `no_code` |
+
+`claim_shop_scrape_jobs` skips verify rows, so an old worker never picks one up.
+The description text is compared and thrown away. It is not stored.
+
+Worker (`shopee_scraper`, branch `shop-verify` until go-live):
+
+- `shop_verify.py` reads the shop page over CDP. It opens `https://shopee.co.id/shop/{id}`
+  built from the numeric id, never a URL a user typed. Only Shopee's shop-info
+  response for that exact shop id counts. Page text and product descriptions
+  never count, because a buyer can put text there (reviews, chat previews).
+- A captcha, login wall, or traffic-verify page is reported as `blocked`, not as
+  "code not found". The worker tries at most two browser ports per job.
+- `shop_claim_worker.py` drains verify jobs before catalog jobs. If the RPC does
+  not exist yet it backs off for 10 minutes and carries on with catalog jobs.
+- Same host pin as above: only Stevens-MacBook-Pro opens shop pages.
+
+```bash
+# laptop B, by hand
+python3 shop_claim_worker.py --once --verify-only              # one verify job, nothing else
+python3 shop_claim_worker.py --once --verify-only --force-blocked   # report "blocked" without opening Shopee (test 3.8)
+python3 test_shop_verify.py                                    # offline parsing tests, no network
+```
+
+Test stages (nothing reaches `main` before stage 3 passes):
+
+1. **Read test, laptop B, no database.** `python3 shop_verify_probe.py <shop url or id> --expect LARIS-XXXXXX --schedule 0,1,5,15`.
+   Read-only. Stops for good at the first captcha, at 15 reads, and never reads
+   twice within 60 s. Every read is logged to `shop_verify_probe.log`, including
+   the description text so the store can be put back as it was.
+2. **Database test, rolled back.** `bash scripts/test-shop-verify-stage2.sh`
+   runs the migration, the cases in `scripts/sql/shop-verify-stage2-cases.sql`,
+   and the rollback inside one transaction that ends in `ROLLBACK`, then checks
+   that nothing stayed. `--print` shows the SQL without running it.
+   Last run 2026-12-31: 82 passed, 0 failed, locks held 1.3 s, nothing persisted.
+3. **End to end with a real store.** Apply the migration, run the worker by hand
+   on laptop B, click through on localhost and on `stage.larisid.com`.
+
+To undo after stage 3: `bash scripts/apply-selfhost.sh supabase/rollbacks/20261231120000_shop_verification_rollback.sql`.
+It drops the table, the verify jobs, the two columns, and the functions, and
+puts `claim_shop_scrape_jobs` back as it was.

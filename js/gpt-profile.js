@@ -53,6 +53,7 @@
   let pageRoot = null;
   let currentRow = {};
   let storeLinks = [];
+  let verifiedStoreUrls = [];
   let inboxRows = [];
   let isOwn = false;
   let previewMode = null;
@@ -571,6 +572,7 @@
       return '<div class="pf-link">' +
         '<span class="pf-link-ico" title="' + esc(label) + '">' + storeLogo(s.platform) + '</span>' +
         '<a href="' + esc(s.url || '#') + '" target="_blank" rel="noopener noreferrer">' + esc(s.handle || s.url || label) + '</a>' +
+        (s.platform === 'shopee' ? verifiedMark(s.url) : '') +
         (isOwn && edit.toko && s.id
           ? '<button type="button" class="pf-del" data-pf="del-store" data-id="' + esc(s.id) + '">Hapus</button>'
           : '<span class="pf-link-go" aria-hidden="true">↗</span>') +
@@ -578,7 +580,8 @@
     }).join('');
     const fallback = !links.length && row.shopee_store_url
       ? '<a class="pf-link" href="' + esc(row.shopee_store_url) + '" target="_blank" rel="noopener noreferrer">' +
-          '<span class="pf-link-ico">' + storeLogo('shopee') + '</span>' + esc(row.shopee_store_name || 'Toko Shopee') + '</a>'
+          '<span class="pf-link-ico">' + storeLogo('shopee') + '</span><span>' + esc(row.shopee_store_name || 'Toko Shopee') + '</span>' +
+          verifiedMark(row.shopee_store_url) + '</a>'
       : '';
     const pick = storePick || 'shopee';
     const pickLabel = STORE_PLATFORMS[pick] || pick;
@@ -781,6 +784,28 @@
       storeLinks = data || [];
       currentRow.store_links = storeLinks;
     } catch (_) {}
+    await loadVerifiedStores(userId);
+  }
+
+  /**
+   * Which of this profile's public Shopee links belong to a shop the owner
+   * proved control of (Verifikasi toko in My Toko). The server does the
+   * matching and only ever returns links that are already public.
+   */
+  async function loadVerifiedStores(targetId) {
+    verifiedStoreUrls = [];
+    if (previewMode || !supabase || !targetId) return;
+    try {
+      const { data, error } = await supabase.rpc('shop_verify_public', { p_user_id: targetId });
+      if (!error && Array.isArray(data)) verifiedStoreUrls = data.map(String);
+    } catch (_) {}
+  }
+
+  function verifiedMark(url) {
+    if (!url || verifiedStoreUrls.indexOf(String(url)) === -1) return '';
+    return '<span class="pf-verified" title="Toko terverifikasi">' +
+      '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>' +
+      '<span>Terverifikasi</span></span>';
   }
 
   async function loadInbox() {
@@ -869,6 +894,7 @@
     if (!row) return false;
     currentRow = row;
     storeLinks = asList(row.store_links);
+    await loadVerifiedStores(targetUserId);
     await loadKomunitas(targetUserId);
     return true;
   }
@@ -1045,6 +1071,7 @@
     edit = { header: false, social: false, toko: false };
     socialPick = null;
     storePick = 'shopee';
+    verifiedStoreUrls = [];
     pageRoot.onclick = onClick;
     pageRoot.innerHTML = '<div class="pf-page"><section class="pf-card"><p class="pf-empty">Memuat profil…</p></section></div>';
     try {

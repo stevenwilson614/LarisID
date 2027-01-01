@@ -11,7 +11,7 @@
   gtag('config', 'AW-862519971');
 </script>
 <meta charset="UTF-8">
-<script src="/js/lid-i18n.js?v=20261212a"></script>
+<script src="/js/lid-i18n.js?v=20261231a"></script>
 <script>/* If the language file fails to load, the app still runs in Indonesian. */window.lidNumLocale=window.lidNumLocale||function(){return 'id-ID'};window.lidT=window.lidT||function(s){return s};</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=overlays-content">
 <script>
@@ -3598,6 +3598,11 @@ button.pf-chip { cursor: pointer; }
   color: #B5202A; background: #F9EAE4; padding: 3px 7px; border-radius: 999px; flex-shrink: 0;
 }
 .pf-link-go { margin-left: auto; color: #D1D5DB; }
+.pf-verified {
+  display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0;
+  font-size: .68rem; font-weight: 700; color: #B5202A; background: #F9EAE4;
+  padding: 3px 8px; border-radius: 999px;
+}
 .pf-addrow { display: flex; gap: 8px; margin-top: 10px; }
 .pf-addrow input, .pf-addrow select {
   flex: 1; min-width: 0; padding: 8px 10px; border: 1px solid #E5E7EB; border-radius: 8px;
@@ -13349,7 +13354,7 @@ body.view-chat .sfb-card {
 <script defer src="/js/gpt-dir-home.js?v=20260824d"></script>
 <script defer src="/js/gpt-photo-analyze.js?v=20261210a"></script>
 <script defer src="/js/gpt-referral.js?v=20260821a"></script>
-<script defer src="/js/gpt-profile.js?v=20261210a"></script>
+<script defer src="/js/gpt-profile.js?v=20261231a"></script>
 <script defer src="/js/gpt-community-board.js?v=20261210a"></script>
 <script defer src="/js/laris-cohort.js?v=20260908j"></script>
 <script defer src="/js/laris-mascot-rigs.js?v=20260907k"></script>
@@ -13366,10 +13371,10 @@ body.view-chat .sfb-card {
 <script src="/js/marketplace-fees.js?v=20260908a" defer></script>
 <script src="/js/expor-pasar.js?v=20261210a" defer></script>
 <script src="/js/gpt-belajar.js?v=20261210a" defer></script>
-<script src="/js/mytoko-bench.js?v=20261210a" defer></script>
-<script src="/js/gpt-alat-preview.js?v=20261210a" defer></script>
+<script src="/js/mytoko-bench.js?v=20261231a" defer></script>
+<script src="/js/gpt-alat-preview.js?v=20261231a" defer></script>
 <script src="/js/omset-week-shape.js?v=20261021shape1" defer></script>
-<script src="/js/gpt-app.js?v=20261212a" defer></script>
+<script src="/js/gpt-app.js?v=20261231a" defer></script>
 <style>
 .hl-hero-ctas-alat { display: none; }
 html.alat-preview #finder-xp-step { display: none; }
@@ -14550,6 +14555,42 @@ body.alat-focus.view-audit .alat-page--wide::after { display: none; }
 }
 .myt-pop-menu button:hover { border-color: #B5202A; }
 .myt-pop-menu button:first-child { color: #B5202A; }
+.myt-pop-menu button[data-pop-go="verifikasi"] { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+/* Verifikasi toko: a mark, never a gate. docs/mytoko-bench.md */
+.myt-verified, .myt-verify-tag {
+  display: inline-flex; align-items: center; gap: 4px; flex: none;
+  font-size: .68rem; font-weight: 700; letter-spacing: 0; color: #B5202A; background: #F9EAE4;
+  padding: 3px 8px; border-radius: 999px; white-space: nowrap;
+}
+.myt-verify-tag[hidden] { display: none !important; }
+.myt-store-name { min-width: 0; overflow-wrap: anywhere; }
+.myt-verify p { margin: 0 0 10px; font-size: .88rem; line-height: 1.45; }
+.myt-verify-ok { margin-bottom: 8px; }
+.myt-verify-codebox {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  border: 1px dashed #D9D2C5; background: #F7F4EE; border-radius: 12px; padding: 10px 12px; margin: 0 0 12px;
+}
+.myt-verify-code {
+  flex: 1 1 auto; font: 700 1.15rem/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  letter-spacing: .06em; color: #1A1A1A; user-select: all; -webkit-user-select: all;
+}
+.myt-verify-codebox .btn-ghost { margin: 0; flex: none; }
+.myt-verify-steps { margin: 0 0 12px; padding-left: 20px; font-size: .86rem; line-height: 1.5; }
+.myt-verify-steps li { margin-bottom: 4px; }
+.myt-verify-actions { flex-wrap: wrap; margin-bottom: 10px; }
+.myt-verify-actions .btn-primary { text-decoration: none; text-align: center; }
+.myt-verify-status {
+  border-radius: 10px; padding: 9px 11px; background: #F7F4EE; color: #1A1A1A;
+  font-size: .84rem; line-height: 1.45;
+}
+.myt-verify-status[hidden] { display: none !important; }
+.myt-verify-status.is-code_not_found, .myt-verify-status.is-rate_limited,
+.myt-verify-status.is-blocked, .myt-verify-status.is-read_failed,
+.myt-verify-status.is-busy, .myt-verify-status.is-shop_mismatch,
+.myt-verify-status.is-error { background: #FBF1E3; }
+@media (max-width: 520px) {
+  .myt-verify-actions .btn-primary, .myt-verify-actions .btn-ghost { flex: 1 1 100%; }
+}
 .myt-omzet-name { flex: 1 1 0; min-width: 0; overflow: hidden; }
 .myt-omzet-name b { display: block; }
 .myt-omzet-name small { display: block; color: #8A8A8A; font-size: .72rem; }

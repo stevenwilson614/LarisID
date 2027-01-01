@@ -50,6 +50,30 @@ Performa compares that listing with the keyword average for penjualan, harga, pe
 
 Pantau still opens the existing Kompetitor / Analisa panel.
 
+## Verifikasi toko
+
+A seller can prove a connected shop is theirs without the Shopee partner API. It is the second item in the settings popup, after Hapus toko. The panel is `verifyHtml` / `paintVerify` in `js/mytoko-bench.js`; the asking and polling is the `Verifikasi toko` block in `js/gpt-alat-preview.js`.
+
+How it works:
+
+1. Opening the panel calls `shop_verify_start()`. It returns a code like `LARIS-7K3FQ2` for the shop saved in `user_store_profiles`, valid for 7 days. A signed-out visitor sees a Masuk button and no code.
+2. The seller pastes the code at the end of the shop description in Shopee and saves.
+3. **Sudah, cek sekarang** calls `shop_verify_check()`, which queues a `kind = 'verify'` row in `ext_shop_scrape_jobs`. The page also checks once by itself when the seller comes back from the Shopee tab (after Salin kode or the Buka Profil Toko button).
+4. The Mac worker reads the public shop page and hands the description to `complete_shop_verify`. The match is done in SQL. The browser never decides the result, and the worker never sees the code.
+5. The page polls `shop_verify_status()` every 2.5 s for 90 s, then every 20 s for up to 15 minutes. After 20 s of waiting it says the check is queued.
+
+Rules:
+
+- **Nothing is gated on it.** My Toko, pantauan, and every other feature work the same for an unverified shop. Do not add a gate.
+- Never ask for a Shopee password, OTP, or cookie, and never draw a Shopee-looking login.
+- Say what happened. `code_not_found`, `blocked` (Shopee limited our read, not the seller's fault), `read_failed`, `rate_limited` (10 checks per user per day), `busy`, and `shop_mismatch` each have their own sentence in `VERIFY_STATUS`. Do not fold `blocked` into "code not found".
+- Verification is per `(user_id, shop_id)`. The code can be removed from the description afterwards. Switching to another shop starts a new code; switching back keeps the old result.
+- The header shows **Terverifikasi** next to the shop name only to the signed-in owner. On the public profile, `shop_verify_public(p_user_id)` returns which of that user's already-public Shopee links are verified, and `js/gpt-profile.js` marks those. It returns nothing that was not public already.
+- If the saved store row is a different shop than the one on screen, the page writes the on-screen shop to `user_store_profiles` and asks again. It touches no other table.
+- `VERIFY_SHOPEE_URL` is the Seller Centre shop profile page. Confirm it in test stage 1 before go-live. The phone path through the Shopee app is not described in the copy until it has been walked on a real store.
+
+Database, worker, tests, and rollback: [`alat-shop-scrape.md`](./alat-shop-scrape.md#verify-jobs).
+
 ## Do not ship
 
 Video, vouchers, flash sales, “rutin promo”, affiliate, live GMV, a Shopee category rank, or a target price. If a keep/change line cannot be counted from price, judul, or rank in this scrape, omit it.

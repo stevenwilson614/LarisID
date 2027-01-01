@@ -1770,6 +1770,128 @@
     return '<p class="alat-hint">30 hari. Ketik angkanya, lalu tekan Enter. Perkiraan yang sudah ada tetap dipakai.</p>' + shop + list;
   }
 
+  // ── Verifikasi toko ──────────────────────────────────────────────────────
+  // Proof of control without the Shopee API: the seller adds a code to their
+  // shop description and the Mac worker reads the public storefront. Nothing
+  // on this page is locked behind it. Rules: docs/mytoko-bench.md.
+  var VERIFY_STATUS = {
+    checking: 'Sedang mengecek deskripsi toko kamu…',
+    queued: 'Pengecekan antre. Hasilnya muncul di sini begitu selesai, kamu tidak perlu menunggu di halaman ini.',
+    code_not_found: 'Kode belum terlihat di deskripsi toko. Kalau baru saja disimpan, tunggu sebentar lalu cek lagi.',
+    blocked: 'Shopee sedang membatasi pembacaan dari sisi kami. Ini bukan salah kamu. Coba lagi beberapa menit lagi.',
+    read_failed: 'Toko belum bisa dibaca saat ini. Coba lagi beberapa menit lagi.',
+    rate_limited: 'Batas 10 pengecekan per hari sudah tercapai. Coba lagi besok.',
+    busy: 'Antrean pengecekan sedang penuh. Coba lagi beberapa menit lagi.',
+    shop_mismatch: 'Toko diganti saat pengecekan berjalan. Cek lagi untuk toko yang sekarang.',
+    error: 'Verifikasi belum bisa dibuka. Coba lagi sebentar lagi.',
+  };
+  var VERIFY_TICK = '<svg class="myt-verified-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+
+  function verifiedMark() {
+    return '<span class="myt-verified" title="Toko terverifikasi">' + VERIFY_TICK + '<span>Terverifikasi</span></span>';
+  }
+
+  function verifyStatusKey(v) {
+    if (!v) return '';
+    if (v.checking) return v.queuedLong ? 'queued' : 'checking';
+    return VERIFY_STATUS[v.result] ? v.result : '';
+  }
+
+  function verifyHtml(ctx) {
+    var v = ctx.verify || {};
+    if (v.verified) {
+      return '<div class="myt-verify myt-verify--done">' +
+        '<p class="myt-verify-ok">' + verifiedMark() + '</p>' +
+        '<p>Toko ini terverifikasi sebagai milikmu.</p>' +
+        '<p class="alat-hint">Kode boleh dihapus dari deskripsi toko. Verifikasi tetap berlaku.</p>' +
+      '</div>';
+    }
+    var lead = '<p>Buktikan toko ini milikmu. Tanpa password, tanpa OTP: cukup tempel satu kode di deskripsi toko.</p>';
+    if (!v.signedIn) {
+      return '<div class="myt-verify">' + lead +
+        '<p class="alat-hint">Masuk dulu supaya verifikasi tersimpan di akunmu.</p>' +
+        '<div class="alat-row"><button type="button" class="btn-primary" id="myt-verify-login">Masuk</button></div>' +
+      '</div>';
+    }
+    var key = verifyStatusKey(v);
+    var status = '<p class="myt-verify-status' + (key ? ' is-' + key : '') + '" id="myt-verify-status" role="status" aria-live="polite"' +
+      (key ? '' : ' hidden') + '>' + esc(key ? VERIFY_STATUS[key] : '') + '</p>';
+    if (!v.code) {
+      // No code yet: still loading, or the server could not hand one out.
+      return '<div class="myt-verify">' + lead +
+        (v.error
+          ? '<p class="myt-verify-status is-error" role="status">' + esc(VERIFY_STATUS.error) + '</p>' +
+            '<div class="alat-row"><button type="button" class="btn-ghost" id="myt-verify-retry">Coba lagi</button></div>'
+          : '<p class="alat-hint">Menyiapkan kode…</p>') +
+      '</div>';
+    }
+    var busy = !!v.checking;
+    return '<div class="myt-verify">' + lead +
+      '<div class="myt-verify-codebox">' +
+        '<code class="myt-verify-code" id="myt-verify-code" translate="no">' + esc(v.code) + '</code>' +
+        '<button type="button" class="btn-ghost" id="myt-verify-copy">Salin kode</button>' +
+      '</div>' +
+      '<ol class="myt-verify-steps">' +
+        '<li>Salin kode ini.</li>' +
+        '<li>Buka Profil Toko di Shopee, lalu tempel kode di akhir deskripsi toko. Teks yang sudah ada jangan dihapus.</li>' +
+        '<li>Simpan, lalu kembali ke sini. Kami cek sendiri.</li>' +
+      '</ol>' +
+      '<div class="alat-row myt-verify-actions">' +
+        '<a class="btn-primary" id="myt-verify-open" href="' + esc(v.shopeeUrl || 'https://seller.shopee.co.id/') + '" target="_blank" rel="noopener noreferrer">Buka Profil Toko di Shopee</a>' +
+        '<button type="button" class="btn-ghost" id="myt-verify-check"' + (busy ? ' disabled' : '') + '>Sudah, cek sekarang</button>' +
+      '</div>' +
+      status +
+      '<p class="alat-hint">Kami hanya membaca deskripsi toko yang memang terbuka untuk umum. My Toko tetap jalan tanpa verifikasi.</p>' +
+    '</div>';
+  }
+
+  function wireVerify(root, ctx) {
+    var box = root.querySelector('[data-pop-view="verifikasi"]');
+    if (!box) return;
+    var v = ctx.verify || {};
+    var copy = box.querySelector('#myt-verify-copy');
+    if (copy) {
+      copy.addEventListener('click', function () {
+        if (!ctx.onVerifyCopy) return;
+        Promise.resolve(ctx.onVerifyCopy(v.code)).then(function (ok) {
+          // Only say "copied" when the clipboard really took it.
+          copy.textContent = ok ? 'Tersalin' : 'Salin manual: tekan lama kodenya';
+        });
+      });
+    }
+    var open = box.querySelector('#myt-verify-open');
+    if (open) open.addEventListener('click', function () { if (ctx.onVerifyLeave) ctx.onVerifyLeave(); });
+    var check = box.querySelector('#myt-verify-check');
+    if (check) check.addEventListener('click', function () { if (ctx.onVerifyCheck) ctx.onVerifyCheck(); });
+    var login = box.querySelector('#myt-verify-login');
+    if (login) login.addEventListener('click', function () { if (ctx.onVerifyLogin) ctx.onVerifyLogin(); });
+    var retry = box.querySelector('#myt-verify-retry');
+    if (retry) retry.addEventListener('click', function () { if (ctx.onVerifyOpen) ctx.onVerifyOpen(); });
+  }
+
+  /**
+   * Repaint only the verification pieces (panel body, header mark, menu tag).
+   * The check result arrives while the popup is open; a full mount would
+   * rebuild every chart behind it for one changed sentence.
+   */
+  function paintVerify(root, ctx) {
+    if (!root || !ctx) return;
+    var v = ctx.verify || {};
+    var box = root.querySelector('[data-pop-view="verifikasi"]');
+    if (box) {
+      box.innerHTML = verifyHtml(ctx);
+      wireVerify(root, ctx);
+    }
+    var h2 = root.querySelector('.myt-bench-head .myt-store-text h2');
+    if (h2) {
+      var mark = h2.querySelector('.myt-verified');
+      if (v.verified && !mark) h2.insertAdjacentHTML('beforeend', verifiedMark());
+      if (!v.verified && mark) mark.remove();
+    }
+    var tag = root.querySelector('[data-pop-go="verifikasi"] .myt-verify-tag');
+    if (tag) tag.hidden = !v.verified;
+  }
+
   function settingsHtml(ctx, view) {
     var alerts = alertsHtml(ctx.alerts);
     var seen = Object.create(null);
@@ -1789,6 +1911,8 @@
     return viewBox('menu',
         '<div class="myt-pop-menu">' +
           '<button type="button" data-pop-go="hapus">Hapus toko</button>' +
+          '<button type="button" data-pop-go="verifikasi"><span>Verifikasi toko</span>' +
+            '<small class="myt-verify-tag"' + (ctx.verify && ctx.verify.verified ? '' : ' hidden') + '>Terverifikasi</small></button>' +
           '<button type="button" data-pop-go="omzet">Sesuaikan omset</button>' +
           '<button type="button" data-pop-go="hide">Sembunyikan produk</button>' +
           '<button type="button" data-pop-go="more">Lainnya</button>' +
@@ -1799,6 +1923,7 @@
           '<button type="button" class="btn-primary" id="myt-remove-shop">Ya, hapus</button>' +
           '<button type="button" class="btn-ghost" data-pop-back>Batal</button>' +
         '</div>') +
+      viewBox('verifikasi', verifyHtml(ctx)) +
       viewBox('omzet', omzetRows(ctx, view)) +
       viewBox('hide', '<ul class="myt-lay-hide">' + (hide || '<li>Belum ada produk.</li>') + '</ul>') +
       viewBox('more', alerts +
@@ -1825,7 +1950,8 @@
           '<div class="myt-logo" aria-hidden="true"><span class="myt-logo-txt">' + esc(shopInitials(name)) + '</span>' +
             (logo ? '<img class="myt-logo-img" src="' + esc(thumb(logo)) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">' : '') +
           '</div>' +
-          '<div class="myt-store-text"><h2><img class="myt-shopee" src="/images/suppliers/shopee.svg" alt="" width="18" height="18">' + esc(name) + '</h2></div></div>' +
+          '<div class="myt-store-text"><h2><img class="myt-shopee" src="/images/suppliers/shopee.svg" alt="" width="18" height="18"><span class="myt-store-name">' + esc(name) + '</span>' +
+            (ctx.verify && ctx.verify.verified ? verifiedMark() : '') + '</h2></div></div>' +
         '<button type="button" class="myt-gear" id="myt-settings-toggle" aria-label="Pengaturan" aria-expanded="' + (ctx.settingsOpen ? 'true' : 'false') + '">' +
           '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>' +
         '</button></header>' +
@@ -1834,7 +1960,7 @@
         '<div class="myt-pop-card">' +
           '<div class="myt-pop-head">' +
             '<button type="button" class="btn-ghost" data-pop-back' + (ui.pop === 'menu' ? ' hidden' : '') + '>Kembali</button>' +
-            '<h3 id="myt-pop-title">' + esc(ui.pop === 'hapus' ? 'Hapus toko' : ui.pop === 'omzet' ? 'Sesuaikan omset' : ui.pop === 'hide' ? 'Sembunyikan produk' : ui.pop === 'more' ? 'Lainnya' : 'Pengaturan') + '</h3>' +
+            '<h3 id="myt-pop-title">' + esc(ui.pop === 'hapus' ? 'Hapus toko' : ui.pop === 'verifikasi' ? 'Verifikasi toko' : ui.pop === 'omzet' ? 'Sesuaikan omset' : ui.pop === 'hide' ? 'Sembunyikan produk' : ui.pop === 'more' ? 'Lainnya' : 'Pengaturan') + '</h3>' +
             '<button type="button" class="myt-pop-x" data-pop-close aria-label="Tutup">×</button>' +
           '</div>' +
           settingsHtml(ctx, view) +
@@ -1975,10 +2101,12 @@
         el.hidden = el.getAttribute('data-pop-view') !== ui.pop;
       });
       var title = panel.querySelector('#myt-pop-title');
-      var titles = { menu: 'Pengaturan', hapus: 'Hapus toko', omzet: 'Sesuaikan omset', hide: 'Sembunyikan produk', more: 'Lainnya' };
+      var titles = { menu: 'Pengaturan', hapus: 'Hapus toko', verifikasi: 'Verifikasi toko', omzet: 'Sesuaikan omset', hide: 'Sembunyikan produk', more: 'Lainnya' };
       if (title) title.textContent = titles[ui.pop] || 'Pengaturan';
       var home = panel.querySelector('.myt-pop-head [data-pop-back]');
       if (home) home.hidden = ui.pop === 'menu';
+      // The code is only fetched when the seller opens this view.
+      if (ui.pop === 'verifikasi' && ctx.onVerifyOpen) ctx.onVerifyOpen();
     }
     function closePop() {
       if (!panel) return;
@@ -2014,6 +2142,7 @@
     if (refresh) refresh.addEventListener('click', function () { if (ctx.onRefresh) ctx.onRefresh(); });
     var remove = root.querySelector('#myt-remove-shop');
     if (remove) remove.addEventListener('click', function () { if (ctx.onRemoveShop) ctx.onRemoveShop(); });
+    wireVerify(root, ctx);
     root.querySelectorAll('[data-hide-item]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         if (ctx.onHideItem) ctx.onHideItem(Number(btn.getAttribute('data-hide-item')), btn.getAttribute('data-hidden') !== '1');
@@ -2101,6 +2230,8 @@
 
   return {
     mount: mount,
+    paintVerify: paintVerify,
+    verifyHtml: verifyHtml,
     positionOf: positionOf,
     priceGap: priceGap,
     storeScore: storeScore,

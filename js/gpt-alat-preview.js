@@ -92,6 +92,19 @@
   var _scrapeJobId = '';
   var _pendingUrl = '';
   var _siftViewLogged = false;
+  // Verifikasi toko (docs/mytoko-bench.md). The code and the result both come
+  // from the server; nothing here can mark a shop verified.
+  var VERIFY_POLL_MS = 2500;        // while a check is fresh
+  var VERIFY_WAIT_MS = 90000;       // then slow down
+  var VERIFY_SLOW_POLL_MS = 20000;
+  var VERIFY_SLOW_MAX_MS = 15 * 60000;
+  var VERIFY_QUEUE_HINT_MS = 20000; // after this, say "antre" instead of "mengecek"
+  // Seller Centre shop profile page. Confirm against stage 1 step 1.2 of the
+  // test plan before go-live.
+  var VERIFY_SHOPEE_URL = 'https://seller.shopee.co.id/portal/shop/profile';
+  var _verify = freshVerify();
+  var _verifyGen = 0;
+  var _verifyWatchOn = false;
 
   function clientId() {
     try {
@@ -1762,6 +1775,9 @@
     _pendingUrl = '';
     _trackSelected = [];
     _savedProducts = [];
+    // Verification is stored per shop on the server. Reconnecting the same
+    // shop shows it verified again; a different shop starts unverified.
+    resetVerify();
     // Keep wizard_done so Hapus returns to the landing short path, not kabar.
     if (_wizardDone) persistProfile();
     renderConnect();
@@ -2673,6 +2689,353 @@
     }
   }
 
+  // ── Verifikasi toko ──────────────────────────────────────────────────────
+  // The seller adds a code to their Shopee shop description; the Mac worker
+  // reads the public storefront and SQL does the match. This file only asks
+  // and shows. It never gates anything on the answer.
+  function freshVerify() {
+    return {
+      shopId: 0,
+      userId: '',
+      loaded: false,     // status asked at least once for this shop + user
+      loading: false,
+      error: false,
+      verified: false,
+      code: '',
+      job: null,         // open check: { id, status, created_at }
+      jobSeenAt: 0,      // when this browser first saw that job
+      result: '',        // last outcome to show
+      checksLeft: null,
+      armed: false,      // seller left for Shopee; check once when they return
+      autoAt: 0,
+      starting: false,   // shop_verify_start in flight
+      asking: false,     // shop_verify_check in flight
+      polling: false,
+    };
+  }
+
+  function verifyPanelOpen() {
+    var panel = $('myt-manage');
+    if (!panel || panel.hasAttribute('hidden')) return false;
+    var view = panel.querySelector('[data-pop-view="verifikasi"]');
+    return !!view && !view.hidden;
+  }
+
+  function resetVerify() {
+    _verifyGen++;
+    _verify = freshVerify();
+  }
+
+  function verifyCtx() {
+    var v = _verify;
+    var waited = v.job && v.jobSeenAt ? Date.now() - v.jobSeenAt : 0;
+    return {
+      signedIn: !!user(),
+      loading: v.loading,
+      error: v.error,
+      verified: v.verified,
+      code: v.code,
+      checking: !!v.job,
+      queuedLong: !!v.job && waited >= VERIFY_QUEUE_HINT_MS,
+      result: v.result,
+      checksLeft: v.checksLeft,
+      shopeeUrl: VERIFY_SHOPEE_URL,
+    };
+  }
+
+  function verifyHandlers(shop) {
+    return {
+      verify: verifyCtx(),
+      onVerifyOpen: function () { void openVerify(shop); },
+      onVerifyCopy: function (code) { return copyVerifyCode(code); },
+      onVerifyLeave: function () {
+        _verify.armed = true;
+        log('alat_verify_open_shopee', { shop_id: Number(shop.shop_id) });
+      },
+      onVerifyCheck: function () { void checkVerify(shop, { auto: false }); },
+      onVerifyLogin: function () {
+        if (host && host.openAuthModal) host.openAuthModal('login', 'alat_verify');
+      },
+    };
+  }
+
+  function paintVerify(shop) {
+    if (!auditVisible() || !_shop || Number(_shop.shop_id) !== Number(shop.shop_id)) return;
+    var root = $('alat-root');
+    if (!root || !global.LarisMyTokoBench || !global.LarisMyTokoBench.paintVerify) return;
+    global.LarisMyTokoBench.paintVerify(root, verifyHandlers(shop));
+  }
+
+  /** Keep _verify pointed at the shop and account on screen. */
+  function ensureVerifyFor(shop) {
+    var sid = Number(shop && shop.shop_id) || 0;
+    var u = user();
+    var uid = u ? String(u.id) : '';
+    if (_verify.shopId !== sid || _verify.userId !== uid) {
+      resetVerify();
+      _verify.shopId = sid;
+      _verify.userId = uid;
+    }
+    // One light read so a verified shop shows its mark without opening the panel.
+    if (uid && sid && !_verify.loaded && !_verify.loading) void loadVerifyStatus(shop);
+  }
+
+  async function verifyRpc(name) {
+    var client = sb();
+    if (!client) return null;
+    try {
+      var res = await client.rpc(name);
+      if (res && res.error) {
+        console.error('[My Toko] ' + name, res.error);
+        return null;
+      }
+      return (res && res.data) || null;
+    } catch (e) {
+      console.error('[My Toko] ' + name, e);
+      return null;
+    }
+  }
+
+  /** Fold a server payload into _verify. Returns false when it is not for this shop. */
+  function applyVerifyState(d, shop) {
+    var v = _verify;
+    if (!d) { v.error = true; return false; }
+    if (d.ok === false && d.reason !== 'rate_limited' && d.reason !== 'busy') {
+      // no_shop / no_code / not_signed_in: nothing to show yet, not an error.
+      v.verified = false; v.code = ''; v.job = null;
+      return false;
+    }
+    if (Number(d.shop_id) !== Number(shop.shop_id)) {
+      v.verified = false; v.code = ''; v.job = null;
+      return false;
+    }
+    v.error = false;
+    v.verified = !!d.verified;
+    v.code = d.code || '';
+    v.checksLeft = d.checks_left == null ? null : Number(d.checks_left);
+    var job = d.job && d.job.id ? d.job : null;
+    if (job && (!v.job || v.job.id !== job.id)) v.jobSeenAt = Date.now();
+    v.job = job;
+    if (d.ok === false) v.result = d.reason;
+    else if (job) v.result = '';
+    else if (v.verified) v.result = 'verified';
+    else v.result = d.last_result || '';
+    return true;
+  }
+
+  async function loadVerifyStatus(shop) {
+    var gen = _verifyGen;
+    _verify.loading = true;
+    var d = await verifyRpc('shop_verify_status');
+    if (gen !== _verifyGen) return;
+    _verify.loading = false;
+    _verify.loaded = true;
+    if (d) applyVerifyState(d, shop);
+    // A missing RPC or a network error is not shown here: the header simply
+    // has no mark. The panel reports it when the seller opens it.
+    _verify.error = false;
+    paintVerify(shop);
+    if (_verify.job) void pollVerify(shop);
+    // Signed in while the panel was open: it is waiting for a code.
+    else if (verifyPanelOpen() && !_verify.verified && !_verify.code) void openVerify(shop);
+  }
+
+  /**
+   * shop_verify_start reads the shop from user_store_profiles. If this browser
+   * shows a different shop than the saved row (swap, second device), save the
+   * store row first. Only that row: the public profile is left alone.
+   */
+  async function syncStoreRowForVerify(shop) {
+    var client = sb();
+    var u = user();
+    if (!client || !u || !(Number(shop.shop_id) > 0)) return false;
+    try {
+      var res = await client.from('user_store_profiles').upsert({
+        user_id: u.id,
+        shopee_store_name: shop.store_name || '',
+        shopee_shop_id: Number(shop.shop_id),
+        source_url: shopSourceUrl(shop) || null,
+        updated_at: new Date().toISOString(),
+      }, { onConflict: 'user_id' });
+      return !(res && res.error);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  async function startVerifyCode(shop) {
+    var d = await verifyRpc('shop_verify_start');
+    var wrongShop = d && (d.reason === 'no_shop' || (d.ok && Number(d.shop_id) !== Number(shop.shop_id)));
+    if (wrongShop && await syncStoreRowForVerify(shop)) {
+      d = await verifyRpc('shop_verify_start');
+    }
+    return d;
+  }
+
+  async function openVerify(shop) {
+    ensureVerifyFor(shop);
+    if (!user()) { paintVerify(shop); return; }
+    if (_verify.verified || _verify.code || _verify.starting) return;
+    var gen = _verifyGen;
+    _verify.starting = true;
+    _verify.error = false;
+    paintVerify(shop);
+    var d = await startVerifyCode(shop);
+    if (gen !== _verifyGen) return;
+    _verify.starting = false;
+    _verify.loaded = true;
+    var ok = applyVerifyState(d, shop);
+    if (!ok || (!_verify.code && !_verify.verified)) _verify.error = true;
+    log('alat_verify_open', { shop_id: Number(shop.shop_id), ok: !_verify.error, verified: _verify.verified });
+    paintVerify(shop);
+    if (_verify.job) void pollVerify(shop);
+  }
+
+  async function copyVerifyCode(code) {
+    code = String(code || '');
+    if (!code) return false;
+    var ok = false;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(code);
+        ok = true;
+      }
+    } catch (_) {}
+    if (!ok) {
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = code;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        ok = document.execCommand('copy');
+        ta.remove();
+      } catch (_) { ok = false; }
+    }
+    if (ok) _verify.armed = true;
+    log('alat_verify_copy', { ok: ok });
+    return ok;
+  }
+
+  async function checkVerify(shop, opts) {
+    opts = opts || {};
+    ensureVerifyFor(shop);
+    if (!user() || _verify.verified || _verify.job || _verify.asking) return;
+    var gen = _verifyGen;
+    _verify.asking = true;
+    _verify.armed = false;
+    _verify.result = '';
+    // Show "mengecek" straight away; the real job replaces this placeholder.
+    _verify.job = { id: '', status: 'pending' };
+    _verify.jobSeenAt = Date.now();
+    paintVerify(shop);
+    var d = await verifyRpc('shop_verify_check');
+    if (d && d.reason === 'no_code') {
+      // Code expired or the shop row moved. Get a code, then ask again once.
+      var started = await startVerifyCode(shop);
+      if (started && started.ok) d = await verifyRpc('shop_verify_check');
+    }
+    if (gen !== _verifyGen) return;
+    var otherShop = !!d && (d.reason === 'no_shop' || (d.ok !== false && Number(d.shop_id) !== Number(shop.shop_id)));
+    if (otherShop) {
+      // The saved store row is not the shop on screen (changed on another
+      // device). Point it back here and hand out this shop's code. The seller
+      // presses check again: the code they pasted may belong to the other shop.
+      var fresh = await startVerifyCode(shop);
+      if (gen !== _verifyGen) return;
+      _verify.asking = false;
+      _verify.job = null;
+      if (applyVerifyState(fresh, shop) && (_verify.code || _verify.verified)) {
+        if (!_verify.verified && !_verify.job) _verify.result = 'shop_mismatch';
+      } else {
+        _verify.error = true;
+      }
+    } else {
+      _verify.asking = false;
+      _verify.job = null;
+      if (!applyVerifyState(d, shop)) {
+        // The ask itself failed. Keep the code on screen and say so.
+        _verify.error = false;
+        _verify.result = 'error';
+      }
+    }
+    // Never leave the panel on "Menyiapkan kode…" with nothing in flight.
+    if (!_verify.code && !_verify.verified) _verify.error = true;
+    log('alat_verify_check', {
+      shop_id: Number(shop.shop_id),
+      auto: !!opts.auto,
+      queued: !!_verify.job,
+      reason: _verify.job ? '' : _verify.result,
+    });
+    paintVerify(shop);
+    if (_verify.job) void pollVerify(shop);
+  }
+
+  async function pollVerify(shop) {
+    if (_verify.polling) return;
+    var gen = _verifyGen;
+    _verify.polling = true;
+    var started = Date.now();
+    var hinted = false;
+    try {
+      while (gen === _verifyGen && _verify.job) {
+        var age = Date.now() - started;
+        if (age > VERIFY_WAIT_MS + VERIFY_SLOW_MAX_MS) break;
+        await new Promise(function (r) {
+          setTimeout(r, age < VERIFY_WAIT_MS ? VERIFY_POLL_MS : VERIFY_SLOW_POLL_MS);
+        });
+        if (gen !== _verifyGen) return;
+        // A hidden tab does not need the answer yet. It is fetched on return.
+        if (document.hidden) continue;
+        var d = await verifyRpc('shop_verify_status');
+        if (gen !== _verifyGen) return;
+        if (!d) continue;
+        var hadJob = !!_verify.job;
+        // Not this shop any more (store row changed elsewhere): show the retry
+        // instead of a code that will never arrive.
+        if (!applyVerifyState(d, shop)) _verify.error = true;
+        var nowHint = !!_verify.job && Date.now() - _verify.jobSeenAt >= VERIFY_QUEUE_HINT_MS;
+        if (hadJob && !_verify.job) {
+          log('alat_verify_result', { shop_id: Number(shop.shop_id), result: _verify.result });
+          if (_verify.verified && host && host.showToast) host.showToast('Toko terverifikasi.');
+          paintVerify(shop);
+        } else if (nowHint && !hinted) {
+          hinted = true;
+          paintVerify(shop);
+        }
+      }
+    } finally {
+      if (gen === _verifyGen) _verify.polling = false;
+    }
+  }
+
+  /** Back from the Shopee tab: check once by ourselves, or pick up a waiting result. */
+  function onVerifyReturn() {
+    if (document.hidden || !auditVisible() || !_shop || !user()) return;
+    var shop = _shop;
+    if (_verify.shopId !== Number(shop.shop_id) || _verify.verified) return;
+    // visibilitychange and focus often fire together. One of them is enough.
+    if (_verify.asking || _verify.starting || _verify.loading) return;
+    if (_verify.job) {
+      if (!_verify.polling) void loadVerifyStatus(shop);
+      return;
+    }
+    if (!_verify.armed || !_verify.code) return;
+    if (Date.now() - _verify.autoAt < 5000) return;
+    _verify.autoAt = Date.now();
+    void checkVerify(shop, { auto: true });
+  }
+
+  function watchVerifyReturn() {
+    if (_verifyWatchOn) return;
+    _verifyWatchOn = true;
+    document.addEventListener('visibilitychange', onVerifyReturn);
+    // Switching windows (not tabs) fires focus, not visibilitychange.
+    global.addEventListener('focus', onVerifyReturn);
+  }
+
   async function saveManualOmzet(shop, itemId, amount) {
     var u = user();
     var client = sb();
@@ -2789,7 +3152,9 @@
       m[String(id)] = true;
       return m;
     }, Object.create(null)));
-    global.LarisMyTokoBench.mount(root, {
+    ensureVerifyFor(shop);
+    watchVerifyReturn();
+    global.LarisMyTokoBench.mount(root, Object.assign(verifyHandlers(shop), {
       shop: shop,
       shopMeta: _shopMeta,
       shopLogo: _shopLogo,
@@ -2862,7 +3227,7 @@
       onFindShops: function (q) { return findShopsByName(q, 8); },
       onAddShop: function (row) { void addRival(shop, row); },
       onSaveManual: function (itemId, amount) { void saveManualOmzet(shop, itemId, amount); },
-    });
+    }));
     wireSellerCenter(shop);
     if (_selectedIdx >= 0) paintProductDetail(shop);
     if (!_shopLogo) void ensureShopLogoBackground(shop);
