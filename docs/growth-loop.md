@@ -26,10 +26,10 @@ Every job writes `growth_job_runs`. A required job with no successful heartbeat 
 One time:
 
 1. `agent login` on the laptop.
-2. Search Console access for `larisid-gsc@larisid-497814.iam.gserviceaccount.com`. This Google org blocks service-account JSON keys, and Search Console currently rejects adding a new service-account email as a user. The Monday job impersonates that account through GitHub Workload Identity (`github-actions` pool, provider `github`, repo `stevenwilson614/LarisID`). The service account is a verified owner of `larisid.com`. `GSC_SERVICE_ACCOUNT_JSON` remains an optional fallback if a key ever exists.
-3. Cloudflare analytics token and account id (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`). The token already in GitHub can deploy, but it is not authorized for Web Analytics. Create a token with Account Analytics Read.
-4. OpenAI API key as `OPENAI_API_KEY` for the weekly citation stand-in.
-5. Confirm the G2 listing in the homepage `sameAs` is real. Create Capterra and SaaSHub listings only if they are real — never invent a `sameAs` URL.
+2. Search Console access is in place. The Monday job impersonates `larisid-gsc@larisid-497814.iam.gserviceaccount.com` through GitHub Workload Identity (`github-actions` pool, provider `github`, repo `stevenwilson614/LarisID`). That service account is a verified owner of `larisid.com`. This Google org blocks JSON keys, and Search Console currently rejects adding a new service-account email as a user. `GSC_SERVICE_ACCOUNT_JSON` remains an optional fallback if a key ever exists.
+3. Cloudflare analytics token and account id are in GitHub (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`). The token has Account Analytics Read. As of 2 Jan 2027 the Cloudflare Web Analytics site for `larisid.com` showed 0 page views, so an empty weekly pull can be real.
+4. OpenAI API key as `OPENAI_API_KEY` for the weekly citation stand-in. The Personal OpenAI project still needs credits before a key can run.
+5. Confirm the G2 listing in the homepage `sameAs` is real. Create Capterra and SaaSHub listings only if they are real — never invent a `sameAs` URL. Capterra is still unpublished until a YouTube, Vimeo, Vidyard, or Wistia video URL is added. SaaSHub asks a person to submit the listing.
 
 Every week, about 15 minutes: read the Monday digest; approve or reject the one drafted page.
 

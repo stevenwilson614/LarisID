@@ -1,6 +1,6 @@
 # SEO & GEO (AI discoverability) — LarisID
 
-*Context for humans and AI assistants working in this repo. Last updated: 1 Jan 2027.*
+*Context for humans and AI assistants working in this repo. Last updated: 2 Jan 2027.*
 
 ## Goal
 
@@ -293,7 +293,7 @@ These move the needle most for AI recommendations but can't be done from the rep
    Linked from `Organization.sameAs`.
 3. **List on G2 / Capterra / SaaSHub** — these are AI's go-to sources for "best [tool]" answers.
    G2 listing confirmed 1 Jan 2027: https://www.g2.com/products/larisid (claimed, 0 reviews).
-   Capterra and SaaSHub still need a person to create the listing. Never invent a `sameAs` URL.
+   Capterra profile is filled except the required video, so it is still unpublished. SaaSHub still needs a person to submit the listing. Never invent a `sameAs` URL.
 4. **Digital PR / data study** — publish "Laporan Tren Produk Shopee 2026" from scraper data; it's
    the most back-linkable, most-cited asset type and nobody else has the data.
 5. **Sitemap ingest:** Google deprecated `/ping?sitemap=`; use Search Console UI. Bing/IndexNow:
