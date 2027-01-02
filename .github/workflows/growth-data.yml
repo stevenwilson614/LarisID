@@ -4,9 +4,11 @@
 #
 # Secrets (add when the human setup is done):
 #   CONTABO_SSH_KEY (already present)
-#   GSC_SERVICE_ACCOUNT_JSON
 #   CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID (already present)
 #   OPENAI_API_KEY
+# Search Console uses GitHub Workload Identity to impersonate
+# larisid-gsc@larisid-497814.iam.gserviceaccount.com. A JSON key is optional
+# fallback only; this Google org blocks creating one.
 
 name: Growth data pulls
 
@@ -23,6 +25,9 @@ concurrency:
 jobs:
   pull:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -38,13 +43,29 @@ jobs:
           echo "${{ secrets.CONTABO_SSH_KEY }}" > ~/.ssh/contabo_key
           chmod 600 ~/.ssh/contabo_key
 
+      - name: Auth Google for Search Console
+        id: gsc_auth
+        continue-on-error: true
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/14042256546/locations/global/workloadIdentityPools/github-actions/providers/github
+          service_account: larisid-gsc@larisid-497814.iam.gserviceaccount.com
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/webmasters
+
       - name: Search Console
         id: gsc
         continue-on-error: true
         env:
           SSH_KEY: ~/.ssh/contabo_key
+          GSC_ACCESS_TOKEN: ${{ steps.gsc_auth.outputs.access_token }}
           GSC_SERVICE_ACCOUNT_JSON: ${{ secrets.GSC_SERVICE_ACCOUNT_JSON }}
-        run: node scripts/pull-gsc.mjs
+        run: |
+          if [[ "${{ steps.gsc_auth.outcome }}" != "success" && -z "${GSC_SERVICE_ACCOUNT_JSON}" ]]; then
+            echo "GSC Workload Identity auth failed"
+            exit 1
+          fi
+          node scripts/pull-gsc.mjs
 
       - name: Cloudflare page views
         id: cf
